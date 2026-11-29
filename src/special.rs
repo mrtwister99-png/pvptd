@@ -24,9 +24,9 @@ pub const KAREN: u8 = 23;
 pub const BLACK_HOLE: u8 = 24;
 pub const BANHAMMER: u8 = 25;
 
+// podle stat-sheetu maji vsechny veze vlastni utok (i ekonomicke a podpurne, jen slaby)
 pub fn shoots(kind: u8) -> bool {
     (1..=25).contains(&kind)
-        && !matches!(kind, KASICKA | GIGACHAD | DOGE_MINER)
 }
 
 pub fn special_ability_multiplier(rank: u32) -> f32 {
@@ -36,7 +36,7 @@ pub fn special_ability_multiplier(rank: u32) -> f32 {
 pub fn describe(kind: u8, rank: u32) -> String {
     match kind {
         BRAMBOROMET => if rank >= 7 { "Splash, 15% sance na stun 0,5 s".into() } else { "Vybusny splash".into() },
-        NERFKA => "+5% rychlost strelby za kazdou sousedni Nerfku".into(),
+        NERFKA => "+5% rychlost strelby za kazdou sousedni Clicker Farmu".into(),
         BABICKA => "Kazdy 6. zasah udeli dvojnasobne poskozeni a stun".into(),
         ROUTER => if rank >= 7 { "Slow 12%, na R7 disconnect na 1,5 s".into() } else { "Slow 12%".into() },
         KAKTUS => if rank >= 7 { "Snizuje armor, bleed az 10 dmg/s".into() } else { "Snizuje armor a zpusobuje bleed".into() },
@@ -48,13 +48,13 @@ pub fn describe(kind: u8, rank: u32) -> String {
         KATAPULT => if rank >= 7 { "Tezky splash, 20% sance na dvojity zasah".into() } else { "Tezky splash".into() },
         DJ => "Knockback; kazdych 10 s DROP odhodi creepy a udeli 100 dmg".into(),
         PEPA => if rank >= 7 { "Opilost; R7 haze 3 flasky".into() } else { "Opilost muze obratit smer pohybu".into() },
-        KASICKA => "Pridava gold kazdou vlnu a vyplatu kazdych 5 vln".into(),
+        KASICKA => format!("Slaba obrana; kazdou 5. vlnu vyplati {} g", crate::wave_def::AFK_FARM_PAYOUT[(rank.clamp(1, 7) - 1) as usize]),
         DANOVY_URAD => "Cil dostava +8% poskozeni na 2 s, vypne heal a stit".into(),
         CHUCK_NORRIS => if rank >= 3 { "True damage, poprava pod 30% HP, boss -20% max HP".into() } else { "True damage, poprava pod 30% HP".into() },
         TCHYNE => if rank >= 3 { "Kritika, snizuje max HP, boss stun 3 s".into() } else { "Kritika, snizuje max HP".into() },
         SHREK => if rank >= 3 { "Slow 60%; jednou za vlnu vrati creepy na start".into() } else { "Slow 60%".into() },
         GIGACHAD => if rank >= 3 { "Aura: veze +20% dmg a +8% rychlost".into() } else { "Aura: veze +12% dmg v dosahu 2 poli".into() },
-        DOGE_MINER => if rank >= 3 { "Gold za vlnu; jednou za hru zdvoji gold na 10 s".into() } else { "Gold za kazdou vlnu".into() },
+        DOGE_MINER => { let g = crate::wave_def::browser_miner_payout(rank); if rank >= 3 { format!("+{} g za vlnu; To The Moon: jednou za hru zdvoji gold na 10 s", g) } else { format!("+{} g za kazdou vlnu", g) } },
         TROLLFACE => if rank >= 3 { "Teleportuje dozadu; R3 prohodi nejsilnejsi a nejslabsi".into() } else { "25% sance teleportovat dozadu o 2 pole".into() },
         HAXOR => if rank >= 3 { "15% hack; jednou za vlnu zmrazi vsechny na 2 s".into() } else { "15% sance hacknout creepa".into() },
         KAREN => if rank >= 3 { "Boss -15% rychlost, silence, -10% max HP".into() } else { "Boss -15% utocna rychlost a rychlost, silence".into() },
@@ -69,10 +69,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn economy_and_aura_towers_do_not_fire_projectiles() {
-        assert!(!shoots(KASICKA));
-        assert!(!shoots(GIGACHAD));
-        assert!(!shoots(DOGE_MINER));
-        assert!(shoots(SHREK));
+    fn every_tower_has_its_own_attack() {
+        assert!((1..=25).all(shoots));
+        assert!(!shoots(0));
     }
 }

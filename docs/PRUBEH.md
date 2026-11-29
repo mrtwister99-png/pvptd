@@ -64,3 +64,11 @@
   (`MAP_HP_SCALE` ve `wave_def.rs`). Tabulky GDD zůstávají beze změny, násobí se až při spawnu.
 - Na ladění jdou obě čísla přepsat proměnnými prostředí `MAP_HP_SCALE` a `MAP_RANGE_SCALE`.
 
+
+### 2026-11-29 – Meme názvy, staty ze stat-sheetu, větší mapa
+
+- Věže, posílané jednotky a bossové dostali meme / troll názvy ze stat-sheetu (Packet Bomb, Alt+F4, sudo ban, Rush B, L + ratio, Páteční deploy…).
+- Věže mají ceny, damage, interval a dosah ze stat-sheetu; dosahy jsou přímo v políčkách (mapový násobek 0,5 zrušen). Nové násobky ranků.
+- AFK Farma vyplácí každou 5. vlnu 30–200 g podle ranku, Těžař v prohlížeči 8 / 14 / 22 g za vlnu. Všechny věže střílí.
+- Income cap 40 za tick zrušen.
+- Mapa zvětšena na 9 × 16 (o 2 řady nahoru a 2 sloupce), bludiště bota se počítá od výšky mapy.

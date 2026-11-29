@@ -67,12 +67,12 @@ pub struct BossDef { pub name: &'static str, pub speed: f32, pub armored: bool, 
 pub fn boss_def(b: BossKind) -> BossDef {
     use BossKind::*;
     match b {
-        Ucitel => BossDef { name: "Pan Ucitel", speed: 0.8, armored: false, image: "creeps/boss1.png", quote: "Kdo nebyl pripraven, propada." },
-        Sef => BossDef { name: "Sef z Prace", speed: 0.8, armored: false, image: "creeps/boss2.png", quote: "Muzes zustat prescas?" },
-        Tchyne => BossDef { name: "Tchyne", speed: 0.75, armored: false, image: "creeps/boss1.png", quote: "Uz zase hrajes?" },
-        DanovyUrad => BossDef { name: "Danovy Urad", speed: 0.7, armored: true, image: "creeps/boss2.png", quote: "Mate to v trojim vyhotoveni?" },
-        Babicka => BossDef { name: "Babicka s Vareckou", speed: 1.3, armored: false, image: "creeps/boss1.png", quote: "Pojd domu!" },
-        Mama => BossDef { name: "Tvoje Mama Vola", speed: 0.75, armored: false, image: "creeps/boss2.png", quote: "Okamzite vypni ten pocitac!" },
+        Ucitel => BossDef { name: "Parental Control", speed: 0.8, armored: false, image: "creeps/boss1.png", quote: "Tahle stranka byla zablokovana. Jdi se ucit." },
+        Sef => BossDef { name: "Patecni deploy", speed: 0.8, armored: false, image: "creeps/boss2.png", quote: "Na produkci to fungovalo. Asi." },
+        Tchyne => BossDef { name: "Komentare pod buildem", speed: 0.75, armored: false, image: "creeps/boss1.png", quote: "Tvuj build je cringe. Ratio." },
+        DanovyUrad => BossDef { name: "Licencni audit", speed: 0.7, armored: true, image: "creeps/boss2.png", quote: "Ta vez nema platnou licenci." },
+        Babicka => BossDef { name: "Vynuceny restart", speed: 1.3, armored: false, image: "creeps/boss1.png", quote: "Aktualizace 1 z 147. Nevypinejte pocitac." },
+        Mama => BossDef { name: "Mama vytahla router", speed: 0.75, armored: false, image: "creeps/boss2.png", quote: "VECEREEE! A uz zadny internet!" },
     }
 }
 
@@ -147,7 +147,7 @@ pub fn wave_def(wave: u32) -> WaveDef {
     }
 }
 
-// MAPA 7 x 14 (domluvena odchylka): GDD pocita s dlouhou hadovkou 16 x 12, kde jsou creepove pod palbou mnohem dele.
+// MAPA 9 x 16 (domluvena odchylka): GDD pocita s dlouhou hadovkou 16 x 12, kde jsou creepove pod palbou mnohem dele.
 // HP vsech creepu (vlny, bossove, poslane jednotky) se proto nasobi timto cislem; tabulky vyse zustavaji presne podle GDD.
 // Pro ladeni jde prepsat promennou prostredi MAP_HP_SCALE (napr. MAP_HP_SCALE=0.5).
 // Ladeno 2026-11-28 simulacemi bot vs bot: s plnym HP (1,0) i s 0,5 propousti boti skoro cele vlny uz od 1. vlny;
@@ -185,16 +185,16 @@ pub fn send_def(kind: u8) -> SendDef {
     use CreepType::*;
     let s = |name, cost, income, hp_pct, leak, creep| SendDef { name, cost, income, hp_pct, leak, creep, mini_boss: false };
     match kind {
-        1 => s("Minion z Chatu", 25, 1, 0.70, 1, Wojak),
-        2 => s("Zoomer Express", 45, 1, 0.65, 1, Zoomer),
-        3 => s("Karen Balicek", 80, 2, 1.30, 1, Karen),
-        4 => s("Wi-Fi Upir", 120, 3, 1.15, 1, WifiUpir),
-        5 => s("AdBlock Rytir", 165, 4, 1.20, 2, AdBlock),
-        6 => s("Kopirovaci Bot", 220, 5, 1.10, 2, KopirBot),
-        7 => s("Influencer Squad", 300, 6, 1.20, 2, Influencer),
-        8 => s("Chad Kuryr", 400, 8, 1.50, 2, Chad),
-        9 => s("Troll Tank", 550, 10, 2.00, 2, Zombi),
-        _ => SendDef { name: "Mini-Boss Ratio", cost: 800, income: 13, hp_pct: 3.00, leak: 3, creep: Chad, mini_boss: true },
+        1 => s("First!", 25, 1, 0.70, 1, Wojak),
+        2 => s("Rush B", 45, 1, 0.65, 1, Zoomer),
+        3 => s("Urgentni ticket", 80, 2, 1.30, 1, Karen),
+        4 => s("Soused na tvoji Wi-Fi", 120, 3, 1.15, 1, WifiUpir),
+        5 => s("Anti-AdBlock", 165, 4, 1.20, 2, AdBlock),
+        6 => s("Posli to dvema lidem", 220, 5, 1.10, 2, KopirBot),
+        7 => s("Viewboti", 300, 6, 1.20, 2, Influencer),
+        8 => s("Same-Day Packet", 400, 8, 1.50, 2, Chad),
+        9 => s("Priloha_FINAL_final.zip", 550, 10, 2.00, 2, Zombi),
+        _ => SendDef { name: "L + ratio", cost: 800, income: 13, hp_pct: 3.00, leak: 3, creep: Chad, mini_boss: true },
     }
 }
 
@@ -206,13 +206,23 @@ pub fn send_hp(kind: u8, wave: u32) -> f32 {
 // === 4.1 EKONOMIKA ===
 pub const INCOME_TICK_SECS: f32 = 7.0;
 pub const BASE_INCOME: i32 = 3;
-pub const INCOME_CAP: i32 = 40;      // max gold za tick (base + sendy)
 pub const BOSS_KILL_GOLD: i32 = 150;
 pub const SELL_BEFORE_WAVE: f32 = 0.70;
 pub const SELL_DURING_WAVE: f32 = 0.50;
 pub const DIAMOND_GOLD: i32 = 400;   // boss, kdyz uz diamant nepotrebujes, da misto nej 400 goldu
 
-pub fn tick_income(income: i32) -> i32 { income.min(INCOME_CAP) }
+// income za tick (base + sendy) se vyplaci cely, cap neni
+pub fn tick_income(income: i32) -> i32 { income.max(0) }
+
+// ekonomicke veze (stat-sheet): AFK Farma vyplati kazdou 5. vlnu podle ranku, Tezar v prohlizeci kazdou vlnu
+pub const AFK_FARM_PAYOUT: [i32; 7] = [30, 45, 65, 90, 120, 155, 200];
+pub const BROWSER_MINER_PAYOUT: [i32; 3] = [8, 14, 22];
+
+pub fn afk_farm_payout(rank: u32, wave: u32) -> i32 {
+    if wave % 5 == 0 { AFK_FARM_PAYOUT[(rank.clamp(1, 7) - 1) as usize] } else { 0 }
+}
+
+pub fn browser_miner_payout(rank: u32) -> i32 { BROWSER_MINER_PAYOUT[(rank.clamp(1, 3) - 1) as usize] }
 
 // === 2. ZIVOTY ===
 pub const LEAK_SMALL: u32 = 1;
@@ -329,9 +339,17 @@ mod tests {
     }
 
     #[test]
-    fn income_is_capped_at_forty_per_tick() {
+    fn income_has_no_cap() {
         assert_eq!(tick_income(3), 3);
-        assert_eq!(tick_income(55), 40);
+        assert_eq!(tick_income(55), 55);
+    }
+
+    #[test]
+    fn economy_towers_pay_by_rank() {
+        assert_eq!(afk_farm_payout(1, 5), 30);
+        assert_eq!(afk_farm_payout(7, 10), 200);
+        assert_eq!(afk_farm_payout(7, 11), 0);
+        assert_eq!(browser_miner_payout(3), 22);
     }
 
     #[test]

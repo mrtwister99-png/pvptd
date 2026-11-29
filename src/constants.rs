@@ -1,5 +1,5 @@
-pub const COLS: usize = 7;
-pub const ROWS: usize = 14;
+pub const COLS: usize = 9;
+pub const ROWS: usize = 16;
 pub const CELL: f32 = 52.0;
 pub const LANE_W: f32 = COLS as f32 * CELL;
 pub const LANE_H: f32 = ROWS as f32 * CELL;
@@ -20,7 +20,7 @@ pub const CAM_BASE_Y: f32 = (SAFE_TOP + 36.0 - SAFE_BOTTOM) / 2.0;
 // 1v1: lajna bota lezi ve svete o tolik vpravo od hracovy. Je to dal nez nejvetsi dosah veze,
 // takze strely, aury a leceni jedne strany nikdy nezasahnou na druhou.
 pub const SIDE_OFFSET_X: f32 = 3000.0;
-pub const START_GOLD: i32 = 250;  // GDD pocatecni gold neuvadi; staci na ctyri nejlevnejsi Basic veze (40+50+70+80 g)
+pub const START_GOLD: i32 = 250;  // GDD pocatecni gold neuvadi; napr. 2x Clicker Farma + Packet Bomb (140 g) a jeste zbyde
 // ekonomika, zivoty, vlny a jednotky podle GDD jsou v wave_def.rs
 pub const START_LIVES: u32 = 15;  // oba zacinaji s 15, dohromady 30 (pretahovana)
 pub const TOTAL_LIVES: u32 = 30;
@@ -38,31 +38,31 @@ pub const DECK_SPECIAL_SIZE: usize = 2;
 pub const DECK_SIZE: usize = DECK_BASIC_SIZE + DECK_SPECIAL_SIZE;
 // vsechny veze, ze kterych se sklada balicek (druh, nazev)
 pub const ALL_TOWERS: [(u8, &str); 25] = [
-    (1, "BRAMBOROMET"),
-    (2, "NERFKA"),
-    (3, "BABICKA"),
-    (4, "ROUTER"),
-    (5, "KAKTUS"),
-    (6, "TOUSTOVAC"),
-    (7, "MUCHOMURKA"),
-    (8, "MRAZAK"),
-    (9, "TESLA"),
-    (10, "SNIPER"),
-    (11, "KATAPULT"),
-    (12, "DJ"),
-    (13, "PEPA"),
-    (14, "KASICKA"),
-    (15, "DANOVY URAD"),
-    (16, "CHUCK NORRIS"),
-    (17, "TCHYNE"),
-    (18, "SHREK BAZINA"),
-    (19, "GIGACHAD GYM"),
-    (20, "DOGE MINER"),
-    (21, "TROLLFACE"),
-    (22, "HAXOR"),
-    (23, "KAREN MANAZERKA"),
-    (24, "CERNA DIRA DO BRNA"),
-    (25, "ADMIN BANHAMMER"),
+    (1, "PACKET BOMB"),
+    (2, "CLICKER FARMA"),
+    (3, "CAPS LOCK"),
+    (4, "WI-FI PRO HOSTY"),
+    (5, "FIREWALL NA JEHLACH"),
+    (6, "CPU BEZ PASTY"),
+    (7, "GLITCH INJECTOR"),
+    (8, "NACITANI: 99 %"),
+    (9, "RETEZOVEJ MAIL"),
+    (10, "AIMBOT.EXE"),
+    (11, "ZIP BOMBA"),
+    (12, "BASS BOOST 200 %"),
+    (13, "CTRL+Z"),
+    (14, "AFK FARMA"),
+    (15, "ZRUSIT PREMIUM"),
+    (16, "ALT+F4"),
+    (17, "SKILL ISSUE."),
+    (18, "PRIHLAS SE ZNOVU"),
+    (19, "RGB PRIDAVA FPS"),
+    (20, "TEZAR V PROHLIZECI"),
+    (21, "DESYNC"),
+    (22, "SCRIPT KIDDIE"),
+    (23, "MOD NA POWERTRIPU"),
+    (24, "VRATIT ODESILATELI"),
+    (25, "SUDO BAN"),
 ];
 
 pub fn is_special_tower(kind: u8) -> bool {
@@ -74,12 +74,12 @@ pub fn tower_rank_cap(kind: u8) -> u32 {
 }
 // kratka zkratka na vez bez ikony (aby se barevne ctverecky daly rozeznat)
 pub fn tower_tag(kind: u8) -> &'static str {
-    ALL_TOWERS.iter().find(|t| t.0 == kind).map_or("?", |t| &t.1[..t.1.len().min(3)]) // "DJ" ma jen 2 znaky
+    ALL_TOWERS.iter().find(|t| t.0 == kind).map_or("?", |t| &t.1[..t.1.len().min(3)]) // prvni 3 znaky, u vsech 25 vezi ruzne
 }
 // bot
 pub const BOT_THINK_SECS: f32 = 0.8;  // jak casto bot premysli (mensi = rychlejsi = tezsi)
 pub const SELL_SECONDS: f32 = 3.0;   // jak dlouho trva prodej veze (behem toho jeste strili)
-pub const TOWER_RANGE_SCALE: f32 = 0.5; // dosah vsech veze se nasobi timto cislem (1.0 = puvodni dosahy z tabulky)
+pub const TOWER_RANGE_SCALE: f32 = 1.0; // dosahy ve stat-sheetu jsou uz primo v polickach mapy, druhy mapovy nasobek se nepouziva
 // pro ladeni jde dosah prepsat promennou prostredi MAP_RANGE_SCALE
 pub fn tower_range_scale() -> f32 {
     std::env::var("MAP_RANGE_SCALE").ok().and_then(|v| v.parse().ok()).unwrap_or(TOWER_RANGE_SCALE)

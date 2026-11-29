@@ -36,7 +36,7 @@ Online soupeř pak bude jen jiná „strana“, kterou neřídí bot, ale síť.
 - [x] Obrazovka výhry / prohry, návrat do menu (nový zápas začne od nuly).
 
 ### Krok 3 – ekonomika a posílání soupeři
-- [x] Start 250 g, income +3 / tick 7 s (max 40), gold za zabití 2–4 / boss 150, gold za přeživší vlnu.
+- [x] Start 250 g, income +3 / tick 7 s (bez capu od 2026-11-29), gold za zabití 2–4 / boss 150, gold za přeživší vlnu.
 - [x] Poslaná jednotka se objeví hned na **soupeřově** lajně a trvale zvedne income (od dalšího ticku). Posílat jde jen během kola.
 - [x] 10 jednotek z GDD, max 12 za vlnu a 2 Mini-Bossové.
 
@@ -102,7 +102,7 @@ Ovládání: šipky posouvají vybrané políčko (Shift + šipka o dvě), Enter
 - [x] Životy GDD 2: boss 3, od vlny 26 leak −2 / +1, rozhodnutí po vlně 30, sudden death +30 % HP za vlnu.
 - [x] 5 damage typů GDD 5, slow cap 50 %, kratší CC na bosse.
 - [x] Hlídač Pepa: 10 s na opravu, pak prodá nejdražší blokující věž; max 75 věží; nestavět pod creepy.
-- [x] Mapa zůstává 7 × 14, technika zůstává Bevy (domluveno).
+- [x] Mapa 9 × 16 (od 2026-11-29, dřív 7 × 14), technika zůstává Bevy (domluveno).
 - [ ] Pepa jako postavička na cestě, zčervenání cesty, meme zvuky a kill feed (GDD 13).
 
 ## Další etapa (po botovi)

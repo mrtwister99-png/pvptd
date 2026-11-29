@@ -24,17 +24,18 @@ pub fn get_tower_def(kind: u8, level: u32) -> TowerDef {
     let special = crate::constants::is_special_tower(kind);
     let level = level.clamp(1, crate::constants::tower_rank_cap(kind));
     let rank = level as usize - 1;
-    let (damage_mul, interval_mul, range_bonus) = if special {
+    // nasobky ranku (stat-sheet): aplikuji se na zaklad R1, ne postupne na predchozi rank
+    let (damage_mul, interval_mul, range_mul) = if special {
         (
-            [1.0, 1.55, 2.35][rank],
-            [1.0, 0.90, 0.80][rank],
-            [0.0, 1.0, 2.0][rank],
+            [1.0, 1.65, 2.50][rank],
+            [1.0, 0.92, 0.84][rank],
+            [1.0, 1.05, 1.10][rank],
         )
     } else {
         (
-            [1.0, 1.30, 1.65, 2.10, 2.70, 3.45, 4.40][rank],
-            [1.0, 0.96, 0.92, 0.87, 0.82, 0.77, 0.72][rank],
-            [0.0, 0.0, 0.5, 0.5, 1.0, 1.0, 1.5][rank],
+            [1.0, 1.35, 1.80, 2.35, 3.05, 3.90, 5.00][rank],
+            [1.0, 0.96, 0.92, 0.88, 0.84, 0.80, 0.75][rank],
+            [1.0, 1.00, 1.05, 1.05, 1.10, 1.10, 1.15][rank],
         )
     };
 
@@ -42,8 +43,7 @@ pub fn get_tower_def(kind: u8, level: u32) -> TowerDef {
     def.dmg_max *= damage_mul;
     def.dot_dps *= damage_mul;
     def.interval *= interval_mul;
-    def.range = (def.range + crate::constants::CELL * range_bonus)
-        * crate::constants::tower_range_scale();
+    def.range *= range_mul * crate::constants::tower_range_scale();
     def.splash *= crate::constants::tower_range_scale();
     if kind == crate::special::TESLA {
         def.chain = if level >= 7 { 4 } else { 2 }; // + prvni zasah = 3 cile, na R7 5 cilu (GDD 7)
@@ -78,37 +78,38 @@ fn base_tower_def(kind: u8) -> TowerDef {
     };
 
     use Color as C;
+    // staty R1 podle stat-sheetu (navrh k testovani): cena, damage, interval utoku (s), dosah a splash v polickach
     match kind {
-        1 => make("Bramboromet", 50, 10.0, 1.00, 4.0, 0.8, 0.0, 0.0, 0.0, 0, C::srgb(0.9, 0.6, 0.2)),
-        2 => make("Decko s Nerfkou", 40, 4.0, 0.33, 3.5, 0.0, 0.0, 0.0, 0.0, 0, C::srgb(0.9, 0.3, 0.55)),
-        3 => make("Babicka Bozenka", 70, 24.0, 0.85, 4.0, 0.0, 0.0, 0.0, 0.0, 0, C::srgb(0.7, 0.45, 0.25)),
-        4 => make("WiFi Router Lagovac", 80, 18.0, 0.90, 5.0, 0.0, 0.12, 0.0, 0.0, 0, C::srgb(0.2, 0.8, 0.9)),
-        5 => make("Pichlavy Karel Kaktus", 85, 14.0, 1.00, 3.0, 0.0, 0.0, 2.0, 3.0, 0, C::srgb(0.2, 0.7, 0.25)),
-        6 => make("Toustovac 3000", 110, 15.0, 0.80, 3.5, 0.0, 0.0, 8.0, 3.0, 0, C::srgb(1.0, 0.35, 0.1)),
-        7 => make("Muchomurka", 100, 8.0, 0.90, 4.0, 0.0, 0.0, 2.0, 5.0, 0, C::srgb(0.3, 0.75, 0.3)),
-        8 => make("Mrazak Lednicka", 120, 10.0, 1.10, 4.0, 0.0, 0.25, 0.0, 0.0, 0, C::srgb(0.3, 0.7, 1.0)),
-        9 => make("Zasuvka Tesla", 150, 18.0, 1.10, 4.5, 0.0, 0.0, 0.0, 0.0, 2, C::srgb(0.95, 0.85, 0.2)),
-        10 => make("Franta Sniper z Okna", 140, 40.0, 2.00, 9.0, 0.0, 0.0, 0.0, 0.0, 0, C::srgb(0.4, 0.5, 0.95)),
-        11 => make("Katapult Kamen", 180, 60.0, 2.85, 6.0, 1.3, 0.0, 0.0, 0.0, 0, C::srgb(0.55, 0.4, 0.25)),
+        1 => make("Packet Bomb", 60, 18.0, 1.20, 2.00, 0.4, 0.0, 0.0, 0.0, 0, C::srgb(0.9, 0.6, 0.2)),
+        2 => make("Clicker Farma", 40, 4.0, 0.25, 1.50, 0.0, 0.0, 0.0, 0.0, 0, C::srgb(0.9, 0.3, 0.55)),
+        3 => make("Caps Lock", 60, 12.0, 0.80, 1.75, 0.0, 0.0, 0.0, 0.0, 0, C::srgb(0.7, 0.45, 0.25)),
+        4 => make("Wi-Fi pro hosty", 60, 7.0, 0.70, 2.00, 0.0, 0.12, 0.0, 0.0, 0, C::srgb(0.2, 0.8, 0.9)),
+        5 => make("Firewall na jehlach", 60, 11.0, 0.70, 1.75, 0.0, 0.0, 2.0, 3.0, 0, C::srgb(0.2, 0.7, 0.25)),
+        6 => make("CPU bez pasty", 80, 12.0, 1.10, 1.75, 0.0, 0.0, 8.0, 3.0, 0, C::srgb(1.0, 0.35, 0.1)),
+        7 => make("Glitch Injector", 60, 6.0, 0.65, 1.75, 0.0, 0.0, 2.0, 5.0, 0, C::srgb(0.3, 0.75, 0.3)),
+        8 => make("Nacitani: 99 %", 80, 8.0, 0.95, 2.00, 0.0, 0.25, 0.0, 0.0, 0, C::srgb(0.3, 0.7, 1.0)),
+        9 => make("Retezovej mail", 80, 13.0, 1.00, 2.00, 0.0, 0.0, 0.0, 0.0, 2, C::srgb(0.95, 0.85, 0.2)),
+        10 => make("Aimbot.exe", 100, 42.0, 1.80, 3.25, 0.0, 0.0, 0.0, 0.0, 0, C::srgb(0.4, 0.5, 0.95)),
+        11 => make("ZIP bomba", 100, 38.0, 2.00, 2.50, 0.65, 0.0, 0.0, 0.0, 0, C::srgb(0.55, 0.4, 0.25)),
         12 => {
-            let mut def = make("DJ Bass Drop", 160, 25.0, 1.66, 4.0, 0.0, 0.0, 0.0, 0.0, 0, C::srgb(0.8, 0.3, 0.9));
+            let mut def = make("Bass Boost 200 %", 80, 10.0, 0.85, 1.75, 0.0, 0.0, 0.0, 0.0, 0, C::srgb(0.8, 0.3, 0.9));
             def.push_chance = 1.0;
             def.push_dist = cell * 0.7;
             def
         }
-        13 => make("Pepa z Hospody", 90, 12.0, 1.40, 4.0, 0.0, 0.0, 0.0, 0.0, 0, C::srgb(0.65, 0.4, 0.2)),
-        14 => make("Kasicka Bankomat", 130, 5.0, 1.25, 3.5, 0.0, 0.0, 0.0, 0.0, 0, C::srgb(0.95, 0.8, 0.15)),
-        15 => make("Danovy Urad", 140, 28.0, 1.20, 6.0, 0.0, 0.0, 0.0, 0.0, 0, C::srgb(0.55, 0.45, 0.9)),
-        16 => make("Chuck Norris", 400, 120.0, 1.25, 4.0, 0.0, 0.0, 0.0, 0.0, 0, C::srgb(0.9, 0.2, 0.2)),
-        17 => make("Tchyne", 420, 90.0, 1.66, 4.0, 0.0, 0.0, 0.0, 0.0, 0, C::srgb(0.7, 0.2, 0.55)),
-        18 => make("Shrek Bazina", 350, 80.0, 1.40, 4.0, 0.0, 0.6, 0.0, 0.0, 0, C::srgb(0.2, 0.55, 0.2)),
-        19 => make("Gigachad Gym", 380, 60.0, 1.00, 4.0, 0.0, 0.0, 0.0, 0.0, 0, C::srgb(0.9, 0.45, 0.2)),
-        20 => make("Doge Miner", 300, 40.0, 1.00, 4.0, 0.0, 0.0, 0.0, 0.0, 0, C::srgb(0.9, 0.8, 0.2)),
-        21 => make("Trollface", 340, 70.0, 1.10, 4.0, 0.0, 0.0, 0.0, 0.0, 0, C::srgb(0.65, 0.8, 0.3)),
-        22 => make("Haxor", 360, 45.0, 1.00, 4.0, 0.0, 0.0, 0.0, 0.0, 0, C::srgb(0.2, 0.9, 0.8)),
-        23 => make("Karen Manazerka", 310, 30.0, 1.00, 4.0, 0.0, 0.0, 0.0, 0.0, 0, C::srgb(0.95, 0.55, 0.7)),
-        24 => make("Cerna Dira do Brna", 450, 100.0, 2.00, 4.0, 0.0, 0.0, 0.0, 0.0, 0, C::srgb(0.25, 0.15, 0.4)),
-        25 => make("Admin Banhammer", 400, 180.0, 2.50, 4.0, 0.0, 0.0, 0.0, 0.0, 0, C::srgb(0.7, 0.7, 0.75)),
+        13 => make("Ctrl+Z", 80, 9.0, 1.00, 1.75, 0.0, 0.0, 0.0, 0.0, 0, C::srgb(0.65, 0.4, 0.2)),
+        14 => make("AFK Farma", 100, 4.0, 1.20, 1.25, 0.0, 0.0, 0.0, 0.0, 0, C::srgb(0.95, 0.8, 0.15)),
+        15 => make("Zrusit Premium", 100, 10.0, 1.00, 2.00, 0.0, 0.0, 0.0, 0.0, 0, C::srgb(0.55, 0.45, 0.9)),
+        16 => make("Alt+F4", 240, 45.0, 1.50, 2.00, 0.0, 0.0, 0.0, 0.0, 0, C::srgb(0.9, 0.2, 0.2)),
+        17 => make("Skill issue.", 200, 32.0, 1.20, 2.00, 0.0, 0.0, 0.0, 0.0, 0, C::srgb(0.7, 0.2, 0.55)),
+        18 => make("Prihlas se znovu", 240, 12.0, 1.25, 2.00, 0.0, 0.6, 0.0, 0.0, 0, C::srgb(0.2, 0.55, 0.2)),
+        19 => make("RGB pridava FPS", 200, 14.0, 0.90, 1.75, 0.0, 0.0, 0.0, 0.0, 0, C::srgb(0.9, 0.45, 0.2)),
+        20 => make("Tezar v prohlizeci", 160, 6.0, 1.10, 1.50, 0.0, 0.0, 0.0, 0.0, 0, C::srgb(0.9, 0.8, 0.2)),
+        21 => make("Desync", 200, 16.0, 1.00, 2.00, 0.0, 0.0, 0.0, 0.0, 0, C::srgb(0.65, 0.8, 0.3)),
+        22 => make("Script Kiddie", 200, 18.0, 0.85, 2.25, 0.0, 0.0, 0.0, 0.0, 0, C::srgb(0.2, 0.9, 0.8)),
+        23 => make("Mod na powertripu", 200, 15.0, 0.95, 2.25, 0.0, 0.0, 0.0, 0.0, 0, C::srgb(0.95, 0.55, 0.7)),
+        24 => make("Vratit odesilateli", 240, 16.0, 1.30, 2.25, 0.0, 0.0, 0.0, 0.0, 0, C::srgb(0.25, 0.15, 0.4)),
+        25 => make("sudo ban", 240, 24.0, 0.90, 2.00, 0.0, 0.0, 0.0, 0.0, 0, C::srgb(0.7, 0.7, 0.75)),
         _ => make("Unknown", 999, 1.0, 1.0, 2.0, 0.0, 0.0, 0.0, 0.0, 0, C::srgb(0.5, 0.5, 0.5)),
     }
 }
@@ -118,33 +119,33 @@ mod tests {
     use super::*;
 
     #[test]
-    fn roster_contains_the_fifteen_basic_and_ten_special_gdd_towers() {
+    fn roster_matches_the_stat_sheet() {
         let expected = [
-            ("BRAMBOROMET", 50, 10.0, 1.00, 4.0),
-            ("NERFKA", 40, 4.0, 0.33, 3.5),
-            ("BABICKA", 70, 24.0, 0.85, 4.0),
-            ("ROUTER", 80, 18.0, 0.90, 5.0),
-            ("KAKTUS", 85, 14.0, 1.00, 3.0),
-            ("TOUSTOVAC", 110, 15.0, 0.80, 3.5),
-            ("MUCHOMURKA", 100, 8.0, 0.90, 4.0),
-            ("MRAZAK", 120, 10.0, 1.10, 4.0),
-            ("TESLA", 150, 18.0, 1.10, 4.5),
-            ("SNIPER", 140, 40.0, 2.00, 9.0),
-            ("KATAPULT", 180, 60.0, 2.85, 6.0),
-            ("DJ", 160, 25.0, 1.66, 4.0),
-            ("PEPA", 90, 12.0, 1.40, 4.0),
-            ("KASICKA", 130, 5.0, 1.25, 3.5),
-            ("DANOVY URAD", 140, 28.0, 1.20, 6.0),
-            ("CHUCK NORRIS", 400, 120.0, 1.25, 4.0),
-            ("TCHYNE", 420, 90.0, 1.66, 4.0),
-            ("SHREK BAZINA", 350, 80.0, 1.40, 4.0),
-            ("GIGACHAD GYM", 380, 60.0, 1.00, 4.0),
-            ("DOGE MINER", 300, 40.0, 1.00, 4.0),
-            ("TROLLFACE", 340, 70.0, 1.10, 4.0),
-            ("HAXOR", 360, 45.0, 1.00, 4.0),
-            ("KAREN MANAZERKA", 310, 30.0, 1.00, 4.0),
-            ("CERNA DIRA DO BRNA", 450, 100.0, 2.00, 4.0),
-            ("ADMIN BANHAMMER", 400, 180.0, 2.50, 4.0),
+            ("PACKET BOMB", 60, 18.0, 1.20, 2.00),
+            ("CLICKER FARMA", 40, 4.0, 0.25, 1.50),
+            ("CAPS LOCK", 60, 12.0, 0.80, 1.75),
+            ("WI-FI PRO HOSTY", 60, 7.0, 0.70, 2.00),
+            ("FIREWALL NA JEHLACH", 60, 11.0, 0.70, 1.75),
+            ("CPU BEZ PASTY", 80, 12.0, 1.10, 1.75),
+            ("GLITCH INJECTOR", 60, 6.0, 0.65, 1.75),
+            ("NACITANI: 99 %", 80, 8.0, 0.95, 2.00),
+            ("RETEZOVEJ MAIL", 80, 13.0, 1.00, 2.00),
+            ("AIMBOT.EXE", 100, 42.0, 1.80, 3.25),
+            ("ZIP BOMBA", 100, 38.0, 2.00, 2.50),
+            ("BASS BOOST 200 %", 80, 10.0, 0.85, 1.75),
+            ("CTRL+Z", 80, 9.0, 1.00, 1.75),
+            ("AFK FARMA", 100, 4.0, 1.20, 1.25),
+            ("ZRUSIT PREMIUM", 100, 10.0, 1.00, 2.00),
+            ("ALT+F4", 240, 45.0, 1.50, 2.00),
+            ("SKILL ISSUE.", 200, 32.0, 1.20, 2.00),
+            ("PRIHLAS SE ZNOVU", 240, 12.0, 1.25, 2.00),
+            ("RGB PRIDAVA FPS", 200, 14.0, 0.90, 1.75),
+            ("TEZAR V PROHLIZECI", 160, 6.0, 1.10, 1.50),
+            ("DESYNC", 200, 16.0, 1.00, 2.00),
+            ("SCRIPT KIDDIE", 200, 18.0, 0.85, 2.25),
+            ("MOD NA POWERTRIPU", 200, 15.0, 0.95, 2.25),
+            ("VRATIT ODESILATELI", 240, 16.0, 1.30, 2.25),
+            ("SUDO BAN", 240, 24.0, 0.90, 2.00),
         ];
         assert_eq!(crate::constants::ALL_TOWERS.len(), expected.len());
         for ((kind, actual), (name, cost, damage, interval, range_cells)) in
@@ -164,8 +165,8 @@ mod tests {
         let base = get_tower_def(1, 1);
         let upgraded = get_tower_def(1, 2);
 
-        assert!((upgraded.dmg_min - base.dmg_min * 1.30).abs() < 0.001);
-        assert!((upgraded.dmg_max - base.dmg_max * 1.30).abs() < 0.001);
+        assert!((upgraded.dmg_min - base.dmg_min * 1.35).abs() < 0.001);
+        assert!((upgraded.dmg_max - base.dmg_max * 1.35).abs() < 0.001);
         assert!((upgraded.interval - base.interval * 0.96).abs() < 0.001);
         assert!((upgraded.range - base.range).abs() < 0.001);
     }
@@ -175,9 +176,17 @@ mod tests {
         let base = get_tower_def(1, 1);
         let upgraded = get_tower_def(1, 7);
 
-        assert!((upgraded.dmg_min - base.dmg_min * 4.40).abs() < 0.001);
-        assert!((upgraded.dmg_max - base.dmg_max * 4.40).abs() < 0.001);
-        assert!((upgraded.interval - base.interval * 0.72).abs() < 0.001);
+        assert!((upgraded.dmg_min - base.dmg_min * 5.00).abs() < 0.001);
+        assert!((upgraded.dmg_max - base.dmg_max * 5.00).abs() < 0.001);
+        assert!((upgraded.interval - base.interval * 0.75).abs() < 0.001);
+    }
+
+    #[test]
+    fn packet_bomb_rank_seven_matches_the_sheet_example() {
+        let d = get_tower_def(crate::special::BRAMBOROMET, 7);
+        assert!((d.dmg_min - 90.0).abs() < 0.001);
+        assert!((d.interval - 0.90).abs() < 0.001);
+        assert!((d.range - 2.30 * crate::constants::CELL).abs() < 0.01);
     }
 
     #[test]

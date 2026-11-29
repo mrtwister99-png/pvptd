@@ -54,7 +54,7 @@ pub struct WavePaused(pub bool);
 #[derive(Resource)]
 pub struct WaveCount(pub u32);
 // income: kazdych 7s pripise `amount` gold (zvysuje se odesilanim jednotek)
-pub struct Income { pub amount: f32, pub timer: Timer } // amount = base + sendy (vyplaci se max 40 za tick, GDD 4.1)
+pub struct Income { pub amount: f32, pub timer: Timer } // amount = base + sendy (vyplaci se cele, bez capu)
 
 // stav jedne strany (hrac / bot): vlastni gold, income, zivoty a bludiste
 pub struct SideState {

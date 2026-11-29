@@ -11,11 +11,11 @@ use crate::utils::compute_path;
 use crate::wave_def::{send_def, SEND_COUNT};
 
 // Plan bludiste bota: "had" ze zdi pres celou sirku s jednou mezerou, mezery se strida vlevo/vpravo.
-// Radky 0-1 dole jsou cil, 13 nahore vstup. Poradi = poradi stavby.
+// Radky 0-1 dole jsou cil, ROWS-1 nahore vstup. Poradi = poradi stavby.
 fn bot_plan() -> Vec<(usize, usize)> {
     let mut cells = Vec::new();
     // prvni vrstva zdi (radek, sloupec mezery)
-    let walls = [(11usize, COLS - 1), (8, 0), (5, COLS - 1), (2, 0)];
+    let walls = [(ROWS - 3, COLS - 1), (ROWS - 6, 0), (ROWS - 9, COLS - 1), (ROWS - 12, 0)];
     for &(row, gap) in walls.iter() {
         for c in 0..COLS { if c != gap { cells.push((row, c)); } }
     }

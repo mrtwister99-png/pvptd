@@ -2,7 +2,7 @@
 
 > **Hlavní zdroj pravdy je finální GDD „Meme TD 1v1 – Finální GDD“ (verze 1.0, zamknuto).** Tento dokument popisuje,
 > jak je GDD převedené do hry, co jsme k němu domluvili navíc a kde se kód od GDD zatím liší (sekce **7**).
-> Když se tento dokument a GDD rozcházejí a nejde o domluvenou odchylku, platí GDD. Poslední úprava: **2026-11-28**.
+> Když se tento dokument a GDD rozcházejí a nejde o domluvenou odchylku, platí GDD. Poslední úprava: **2026-11-29** (meme názvy a staty podle stat-sheetu, mapa 9 × 16, income bez capu).
 
 ## 1. Vize
 
@@ -13,10 +13,10 @@ Zápas trvá **20–30 min**: vyhrává, kdo dostane soupeře na 0 životů, neb
 ## 2. Co je hotové v kódu (Bevy, Android + PC)
 
 - menu: **HRÁT → VS BOT / TEST**, **BALÍČEK** (vždy 4 Basic + 2 Special)
-- dvě pole 7 × 14, stavění bludiště, Hlídač Pepa hlídá průchodnost
+- dvě pole 9 × 16, stavění bludiště, Hlídač Pepa hlídá průchodnost
 - 15 Basic + 10 Special věží (GDD 7 a 8), ranky 1–7 / 1–3 jen **upgradem za gold** (věže se nespojují)
 - **10 typů creepů** se schopnostmi (GDD 9), **vlny 1–30** z tabulky GDD 10, **6 bossů** (GDD 11)
-- **10 posílaných jednotek** (GDD 4.4) s limity, tick income s capem (GDD 4.1), diamanty za bosse
+- **10 posílaných jednotek** (GDD 4.4) s limity, tick income bez capu, diamanty za bosse
 - **5 damage typů** (GDD 5), životy a sudden death po vlně 30 (GDD 2)
 - bot (staví, vylepšuje, posílá), testovací režim
 
@@ -35,7 +35,7 @@ Zápas trvá **20–30 min**: vyhrává, kdo dostane soupeře na 0 životů, neb
 ### B. Ekonomika (GDD 4.1–4.3)
 
 - **Start 250 g** (GDD počáteční gold neuvádí; domluveno 2026-11-28).
-- **Tick income každých 7 s**: base **+3**, k tomu income z poslaných jednotek; **max 40 za tick**. Běží pořád, i mezi vlnami.
+- **Tick income každých 7 s**: base **+3**, k tomu income z poslaných jednotek. **Cap není** (zrušen 2026-11-29). Běží pořád, i mezi vlnami.
 - Income z poslané jednotky se poprvé vyplatí při **dalším ticku**.
 - **Gold za zabití**: 2–4 podle typu creepa (Wojak, Zoomer, Brambora, Kopírovací Bot 2; Karen, Wi-Fi Upír, Influencer, AdBlock, Optimalizátor 3; Zombi, Chad 4), **boss 150**. Poslané jednotky nedávají nic.
 - **Gold za přeživší vlnu** podle tabulky vln (45 g ve vlně 1 … 330 g ve vlně 25). Vzorec 25 + 3 × vlna z GDD 4.1 tabulce neodpovídá, platí tabulka.
@@ -51,23 +51,31 @@ Zápas trvá **20–30 min**: vyhrává, kdo dostane soupeře na 0 životů, neb
 
 - Do zápasu **vždy přesně 4 Basic a 2 Special** (obrazovka BALÍČEK jinak nepustí, žádná věž dvakrát). Bot losuje podle stejného pravidla.
 - **Věže se nespojují.** Rank se kupuje **upgradem za gold** (tlačítko UPGRADE, na klávesnici Enter na věži); upgrade nemění bludiště.
-- Ceny upgradu: Basic R2–R7 = 70 / 90 / 120 / 155 / 200 / 260 % ceny stavby, Special R2–R3 = 80 / 130 % (+ diamant, viz C).
-- Násobky dmg / intervalu / dosahu podle tabulek GDD 6.1 a 6.2. Dosah se kvůli malé mapě 7 × 14 násobí 0,5 (`TOWER_RANGE_SCALE`).
+- Ceny upgradu: Basic R2–R7 = 70 / 90 / 120 / 155 / 200 / 260 % ceny stavby, Special R2–R3 = 80 / 130 % (+ diamant, viz C). Procenta se počítají vždy z ceny stavby R1.
+- Násobky ranku (stat-sheet, násobí se základ R1):
+
+| | Damage | Interval útoku | Dosah |
+|---|---|---|---|
+| Basic R1–R7 | 1,00 / 1,35 / 1,80 / 2,35 / 3,05 / 3,90 / 5,00 | 1,00 / 0,96 / 0,92 / 0,88 / 0,84 / 0,80 / 0,75 | 1,00 / 1,00 / 1,05 / 1,05 / 1,10 / 1,10 / 1,15 |
+| Special R1–R3 | 1,00 / 1,65 / 2,50 | 1,00 / 0,92 / 0,84 | 1,00 / 1,05 / 1,10 |
+
+- Dosahy jsou ve stat-sheetu přímo v políčkách mapy, mapový násobek dosahu je proto 1,0 (`TOWER_RANGE_SCALE`).
+- Násobky nezvyšují procentní zásahy do HP, příjem goldu ani délku stunu. Snížení max HP (Alt+F4, „Skill issue.“) platí jednou na cíl.
 - **Max 75 věží** na hráče. Během vlny nejde stavět na políčko, kde stojí creep.
 
 ### E. Damage typy (GDD 5)
 
 | Typ | Silný (125 %) proti | Slabý (75 %) proti | Věže |
 |---|---|---|---|
-| Fyzické | rychlým (Zoomer) | obrněným (Karen, Chad, Optimalizátor, Daňový Úřad) | Nerfka, Babička, DJ, Pepa, Kasička, Tchyně, Gigachad, Doge, Trollface |
-| Průrazné | obrněným a bossům | štítům (AdBlock, Máma) | Kaktus, Sniper |
-| Magické | obrněným a regeneraci (Wi-Fi Upír) | magické odolnosti (Optimalizátor) | Router, Muchomůrka, Mrazák, Tesla, Daňový úřad, Shrek, Haxor, Karen, Černá díra |
-| Výbušné | skupinám (splash) | bossům | Bramboromet, Toustovač, Katapult |
-| Čisté | – | – | Chuck Norris, Admin Banhammer |
+| Fyzické | rychlým (Zoomer) | obrněným (Karen, Chad, Optimalizátor, Daňový Úřad) | Clicker Farma, Caps Lock, Bass Boost, Ctrl+Z, AFK Farma, „Skill issue.“, RGB přidává FPS, Těžař v prohlížeči, Desync |
+| Průrazné | obrněným a bossům | štítům (AdBlock, Máma) | Firewall na jehlách, Aimbot.exe |
+| Magické | obrněným a regeneraci (Wi-Fi Upír) | magické odolnosti (Optimalizátor) | Wi-Fi pro hosty, Glitch Injector, Načítání: 99 %, Řetězovej mail, Zrušit Premium, Přihlas se znovu, Script Kiddie, Mod na powertripu, Vrátit odesílateli |
+| Výbušné | skupinám (splash) | bossům | Packet Bomb, CPU bez pasty, ZIP bomba |
+| Čisté | – | – | Alt+F4, sudo ban |
 
-- Navíc: Zoomer dostává od Mrazáku +25 %, Tlustý Zombi od Toustovače +25 %.
+- Navíc: Zoomer dostává od Načítání: 99 % +25 %, Tlustý Zombi od CPU bez pasty +25 %.
 - Zpomalení má společný limit **50 %**. Bossové mají **o 50 % kratší** slow a stun.
-- Daňový úřad (věž) ruší štít; Karen (věž) umlčí schopnosti bosse.
+- Zrušit Premium ruší štít; Mod na powertripu umlčí schopnosti bosse.
 
 ### F. Creepové (GDD 9)
 
@@ -89,17 +97,17 @@ HP mají creepové přímo z tabulky vln (sloupec „HP mod“ z GDD 9 se u vln 
 
 ### G. Vlny a bossové (GDD 10 a 11)
 
-- Vlny 1–30 podle tabulky GDD 10 (počty, typy, odměny). **HP všech creepů se na mapě 7 × 14 násobí 0,2** (`MAP_HP_SCALE`, viz sekce 7). Vlny 29–30 jsou „smíšené“: střídá se všech 10 typů. Malí creepové ve vlně 30 jsou elite (leak 2).
+- Vlny 1–30 podle tabulky GDD 10 (počty, typy, odměny). **HP všech creepů se na mapě 9 × 16 násobí 0,2** (`MAP_HP_SCALE`, viz sekce 7). Vlny 29–30 jsou „smíšené“: střídá se všech 10 typů. Malí creepové ve vlně 30 jsou elite (leak 2).
 - Bossové každou 5. vlnu:
 
-| Vlna | Boss | HP | Co umí |
+| Vlna | Boss (původně) | HP GDD / na mapě | Co umí |
 |---|---|---|---|
-| 5 | Pan Učitel | 2 800 | každých 8 s na 2 s −35 % fyzického dmg; tabule: věže v okolí střílí o 15 % pomaleji |
-| 10 | Šéf z Práce | 6 500 | pod 50 % HP +30 % rychlost; aura +20 % rychlost creepům |
-| 15 | Tchyně | 13 500 | věže v okolí −15 % dmg |
-| 20 | Daňový Úřad | 27 000 | obrněný; každých 7 s vypne 1 náhodnou věž v okolí na 2 s; když projde, sebere 100 g |
-| 25 | Babička s Vařečkou | 52 000 | rychlá 1,3×; každých 5 s omráčí věže v okolí na 1 s |
-| 30 | Tvoje Máma Volá | 100 000 | fáze 1: přivolává Kopírovací Boty; fáze 2: každých 8 s štít 15 % HP; fáze 3: +40 % rychlost, +20 % čistého dmg; každých 10 s vypne náhodnou věž na 3 s |
+| 5 | Parental Control (Pan Učitel) | 2 800 / 560 | každých 8 s na 2 s −35 % fyzického dmg; tabule: věže v okolí střílí o 15 % pomaleji |
+| 10 | Páteční deploy (Šéf z Práce) | 6 500 / 1 300 | pod 50 % HP +30 % rychlost; aura +20 % rychlost creepům |
+| 15 | Komentáře pod buildem (Tchyně) | 13 500 / 2 700 | věže v okolí −15 % dmg |
+| 20 | Licenční audit (Daňový Úřad) | 27 000 / 5 400 | obrněný; každých 7 s vypne 1 náhodnou věž v okolí na 2 s; když projde, sebere 100 g |
+| 25 | Vynucený restart (Babička s Vařečkou) | 52 000 / 10 400 | rychlá 1,3×; každých 5 s omráčí věže v okolí na 1 s |
+| 30 | Máma vytáhla router (Tvoje Máma Volá) | 100 000 / 20 000 | fáze 1: přivolává Kopírovací Boty; fáze 2: každých 8 s štít 15 % HP; fáze 3: +40 % rychlost, +20 % čistého dmg; každých 10 s vypne náhodnou věž na 3 s |
 
 - Při příchodu bosse se dole ukáže jeho hláška.
 
@@ -109,18 +117,18 @@ HP mají creepové přímo z tabulky vln (sloupec „HP mod“ z GDD 9 se u vln 
 - **Max 12 jednotek za vlnu, max 2 Mini-Bossové za vlnu.** Poslané jednotky nedávají soupeři gold za zabití.
 - HP = procento HP malého creepa vlny, která právě běží.
 
-| Jednotka | Cena | Income / tick | HP vůči vlně | Leak | Vypadá jako |
+| Jednotka (původně) | Cena | Income / tick | HP vůči vlně | Leak | Vypadá jako |
 |---|---|---|---|---|---|
-| Minion z Chatu | 25 | +1 | 70 % | 1 | Wojak |
-| Zoomer Express | 45 | +1 | 65 %, rychlý | 1 | Zoomer |
-| Karen Balíček | 80 | +2 | 130 % | 1 | Karen |
-| Wi-Fi Upír | 120 | +3 | 115 % | 1 | Wi-Fi Upír |
-| AdBlock Rytíř | 165 | +4 | 120 % + štít | 2 | AdBlock |
-| Kopírovací Bot | 220 | +5 | 110 % | 2 | Kopírovací Bot |
-| Influencer Squad | 300 | +6 | 120 % | 2 | Influencer |
-| Chad Kurýr | 400 | +8 | 150 % | 2 | Chad |
-| Troll Tank | 550 | +10 | 200 % | 2 | Tlustý Zombi |
-| Mini-Boss Ratio | 800 | +13 | 300 % | 3 | velký Chad |
+| First! (Minion z Chatu) | 25 | +1 | 70 % | 1 | Wojak |
+| Rush B (Zoomer Express) | 45 | +1 | 65 %, rychlý | 1 | Zoomer |
+| Urgentní ticket (Karen Balíček) | 80 | +2 | 130 % | 1 | Karen |
+| Soused na tvojí Wi-Fi (Wi-Fi Upír) | 120 | +3 | 115 % | 1 | Wi-Fi Upír |
+| Anti-AdBlock (AdBlock Rytíř) | 165 | +4 | 120 % + štít | 2 | AdBlock |
+| Pošli to dvěma lidem (Kopírovací Bot) | 220 | +5 | 110 % | 2 | Kopírovací Bot |
+| Viewboti (Influencer Squad) | 300 | +6 | 120 % | 2 | Influencer |
+| Same-Day Packet (Chad Kurýr) | 400 | +8 | 150 % | 2 | Chad |
+| Příloha_FINAL_final.zip (Troll Tank) | 550 | +10 | 200 % | 2 | Tlustý Zombi |
+| L + ratio (Mini-Boss Ratio) | 800 | +13 | 300 % | 3 | velký Chad |
 
 ### I. Hlídač Pepa (GDD 3)
 
@@ -134,41 +142,45 @@ HP mají creepové přímo z tabulky vln (sloupec „HP mod“ z GDD 9 se u vln 
 | **VS BOT** | zápas 1v1 proti botovi podle pravidel výše |
 | **TEST** | hřiště: jen vlastní pole, všech 25 věží, neomezený gold i diamanty, životy se nepočítají, jednotky z panelu S kdykoli na vlastní pole bez limitu, VLNA +1 pošle další vlnu z tabulky, PRODAT = okamžitě ROZBÍT |
 
-### Věže – katalog GDD (15 Basic + 10 Special)
+### Věže – katalog (15 Basic + 10 Special, názvy a staty ze stat-sheetu)
 
-| # | Věž | Typ | Co dělá |
-|---|---|---|---|
-| 1 | Bramboromet | výbušné | splash, na R7 15 % šance na stun 0,5 s |
-| 2 | Nerfka | fyzické | rychlá střelba, +5 % rychlost za sousední Nerfku |
-| 3 | Babička | fyzické | každý 6. zásah 2× dmg + stun 1 s |
-| 4 | Router | magické | slow 12 %, na R7 disconnect 1,5 s |
-| 5 | Kaktus | průrazné | snižuje armor, bleed |
-| 6 | Toustovač | výbušné | burn 8 dmg/s, na R7 exploze po smrti |
-| 7 | Muchomůrka | magické | jed se stacky, po 5 stackách halucinace |
-| 8 | Mrazák | magické | slow a freeze |
-| 9 | Tesla | magické | chain 3 cíle, na R7 5 |
-| 10 | Sniper | průrazné | dlouhý dosah, kritika, poprava slabých |
-| 11 | Katapult | výbušné | těžký splash |
-| 12 | DJ | fyzické | knockback, každých 10 s DROP |
-| 13 | Pepa z Hospody | fyzické | opilost, creep jde chvíli opačně |
-| 14 | Kasička | fyzické | ekonomika, každých 5 vln výplata |
-| 15 | Daňový úřad | magické | cíl dostává +8 % dmg, ruší štít a heal |
-| 16 | Chuck Norris | čisté | poprava pod 30 % HP, boss −20 % max HP |
-| 17 | Tchyně | fyzické | kritika, −20 % max HP, stun bosse |
-| 18 | Shrek Bažina | magické | slow 60 %, vrací creepy na start |
-| 19 | Gigachad Gym | fyzické | aura +dmg a rychlost věžím |
-| 20 | Doge Miner | fyzické | gold za vlny, To The Moon |
-| 21 | Trollface | fyzické | teleport dozadu, prohození |
-| 22 | Haxor | magické | hack, DDOS |
-| 23 | Karen Manažerka | magické | zpomalí a umlčí bosse |
-| 24 | Černá díra do Brna | magické | vtahuje, vrací creepa soupeři |
-| 25 | Admin Banhammer | čisté | každý 5. zásah ubere část HP |
+Staty R1: cena (g) / damage / interval útoku (s) / dosah (políčka). Všechny věže mají vlastní slabý útok, i ekonomické a podpůrné.
+
+| # | Věž (původně) | Typ | Staty R1 | Co dělá |
+|---|---|---|---|---|
+| 1 | Packet Bomb (Bramboromet) | výbušné | 60 / 18 / 1,20 / 2,00 | splash, na R7 15 % šance na stun 0,5 s |
+| 2 | Clicker Farma (Nerfka) | fyzické | 40 / 4 / 0,25 / 1,50 | rychlá střelba, +5 % rychlost za sousední Clicker Farmu |
+| 3 | Caps Lock (Babička) | fyzické | 60 / 12 / 0,80 / 1,75 | každý 6. zásah 2× dmg + stun 1 s |
+| 4 | Wi-Fi pro hosty (Router) | magické | 60 / 7 / 0,70 / 2,00 | slow 12 %, na R7 disconnect 1,5 s |
+| 5 | Firewall na jehlách (Kaktus) | průrazné | 60 / 11 / 0,70 / 1,75 | snižuje armor, bleed |
+| 6 | CPU bez pasty (Toustovač) | výbušné | 80 / 12 / 1,10 / 1,75 | burn 8 dmg/s, na R7 exploze po smrti |
+| 7 | Glitch Injector (Muchomůrka) | magické | 60 / 6 / 0,65 / 1,75 | jed se stacky, po 5 stackách halucinace |
+| 8 | Načítání: 99 % (Mrazák) | magické | 80 / 8 / 0,95 / 2,00 | slow a freeze |
+| 9 | Řetězovej mail (Tesla) | magické | 80 / 13 / 1,00 / 2,00 | chain 3 cíle, na R7 5 |
+| 10 | Aimbot.exe (Sniper) | průrazné | 100 / 42 / 1,80 / 3,25 | dlouhý dosah, kritika, poprava slabých |
+| 11 | ZIP bomba (Katapult) | výbušné | 100 / 38 / 2,00 / 2,50 | těžký splash |
+| 12 | Bass Boost 200 % (DJ) | fyzické | 80 / 10 / 0,85 / 1,75 | knockback, každých 10 s DROP |
+| 13 | Ctrl+Z (Pepa z Hospody) | fyzické | 80 / 9 / 1,00 / 1,75 | creep jde chvíli opačně po trase |
+| 14 | AFK Farma (Kasička) | fyzické | 100 / 4 / 1,20 / 1,25 | slabá obrana, každou 5. vlnu výplata 30 / 45 / 65 / 90 / 120 / 155 / 200 g podle ranku |
+| 15 | Zrušit Premium (Daňový úřad) | magické | 100 / 10 / 1,00 / 2,00 | cíl dostává +8 % dmg, ruší štít a heal |
+| 16 | Alt+F4 (Chuck Norris) | čisté | 240 / 45 / 1,50 / 2,00 | poprava pod 30 % HP, boss −20 % max HP |
+| 17 | „Skill issue.“ (Tchyně) | fyzické | 200 / 32 / 1,20 / 2,00 | kritika, −20 % max HP, stun bosse |
+| 18 | Přihlas se znovu (Shrek Bažina) | magické | 240 / 12 / 1,25 / 2,00 | slow 60 % (strop 50 %), vrací creepy na start |
+| 19 | RGB přidává FPS (Gigachad Gym) | fyzické | 200 / 14 / 0,90 / 1,75 | aura +dmg a rychlost věžím |
+| 20 | Těžař v prohlížeči (Doge Miner) | fyzické | 160 / 6 / 1,10 / 1,50 | 8 / 14 / 22 g za vlnu, To The Moon |
+| 21 | Desync (Trollface) | fyzické | 200 / 16 / 1,00 / 2,00 | teleport dozadu, prohození |
+| 22 | Script Kiddie (Haxor) | magické | 200 / 18 / 0,85 / 2,25 | hack, DDoS |
+| 23 | Mod na powertripu (Karen Manažerka) | magické | 200 / 15 / 0,95 / 2,25 | zpomalí a umlčí bosse |
+| 24 | Vrátit odesílateli (Černá díra do Brna) | magické | 240 / 16 / 1,30 / 2,25 | vtahuje, vrací creepa soupeři |
+| 25 | sudo ban (Admin Banhammer) | čisté | 240 / 24 / 0,90 / 2,00 | každý 5. zásah ubere část HP |
+
+V kódu jsou názvy bez diakritiky (výchozí font hry ji nemá).
 
 Parametry věží jsou v `src/tower_def.rs`, popisy schopností v `src/special.rs`. Damage typy Special věží GDD neurčuje (kromě čistého dmg u specialek), přiřadili jsme je podle schopnosti.
 
 ## 4. Otevřené otázky
 
-- **Obtížnost na malé mapě**: HP je kvůli mapě 7 × 14 sníženo na 0,2 podle simulací bot vs bot. Ověřit hraním a doladit `MAP_HP_SCALE` (při zkoušení jde přepsat proměnnou prostředí `MAP_HP_SCALE`, dosah `MAP_RANGE_SCALE`).
+- **Obtížnost na malé mapě**: HP je kvůli mapě 9 × 16 sníženo na 0,2 podle simulací bot vs bot. Ověřit hraním a doladit `MAP_HP_SCALE` (při zkoušení jde přepsat proměnnou prostředí `MAP_HP_SCALE`, dosah `MAP_RANGE_SCALE`).
 - Délka zápasu (cíl 20–30 min), kdy hráči získají první diamant, které věže se nepoužívají (GDD 15).
 - Tick 7 s není moc hektický? (Přepnutí na 10 s = konstanta `INCOME_TICK_SECS`.)
 - Karty: +1,5 % dmg za level sbírky (max +13,5 %), matchmaking podle průměru 6 karet – zatím neimplementováno.
@@ -194,13 +206,15 @@ Domluvené odchylky (2026-11-28):
 
 | Oblast | GDD | V kódu | Proč |
 |---|---|---|---|
-| Mapa | hadovka 16 × 12 | bludiště 7 × 14, dosah věží × 0,5 | domluveno: mapa zatím zůstává |
+| Mapa | hadovka 16 × 12 | bludiště 9 × 16 (zvětšeno 2026-11-29 o 2 řady a 2 sloupce), dosahy přímo v políčkách | domluveno |
 | HP creepů | tabulka GDD 10 | tabulka × 0,2 (vlny, bossové i poslané jednotky) | na krátké lajně jsou creepové pod palbou mnohem kratší dobu; simulace: s plným HP i s 0,5 boti propouštěli skoro celé vlny od 1. vlny, 0,15–0,25 dává rozumný začátek a těžký konec |
 | Poslané jednotky | vyběhnou v příští vlně | vyběhnou hned do běžící vlny | domluveno |
 | Diamanty | 1. a 2. diamant odemyká Special, upgrade diamant nestojí | stavba i každý upgrade Special = 1 diamant, nepotřebný diamant = 400 g | domluveno |
 | Technika | Rust core + server + Godot | celé v Bevy, data GDD odděleně ve `wave_def.rs` | domluveno |
 | Odměna za vlnu | vzorec 25 + 3 × vlna i tabulka | tabulka | rozpor v GDD |
 | Start gold | neuvádí | 250 g | v GDD chybí |
+| Income cap | max 40 za tick | bez capu | domluveno 2026-11-29 |
+| Názvy a staty věží | GDD 7 a 8 | meme názvy a staty ze stat-sheetu (návrh k testování) | domluveno 2026-11-29 |
 | Daňový Optimalizátor | ve vlnách, v seznamu creepů chybí | obrněný + magická odolnost | v GDD chybí |
 
 Co z GDD v kódu ještě není:

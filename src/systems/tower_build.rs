@@ -59,7 +59,7 @@ mod tests {
     #[derive(Resource, Default)]
     struct UpgradeAttempt(Vec<bool>);
 
-    // postavi Bramboromet R1 na [0,0] a zkusi ho 2x vylepsit
+    // postavi Packet Bomb R1 na [0,0] a zkusi ho 2x vylepsit
     fn attempt_upgrades(mut commands: Commands, asset_server: Res<AssetServer>, mut sides: ResMut<Sides>, mut attempt: ResMut<UpgradeAttempt>, mut step: Local<u32>, towers: Query<(Entity, &Tower)>) {
         *step += 1;
         if *step == 1 {
@@ -74,7 +74,7 @@ mod tests {
     #[test]
     fn upgrade_costs_gold_raises_rank_and_stops_without_gold() {
         let mut sides = Sides::default();
-        sides.get_mut(Side::Player).gold = 50 + 35; // stavba Brambrometu + upgrade na R2, na R3 (45 g) uz nezbyde
+        sides.get_mut(Side::Player).gold = 60 + 42; // stavba Packet Bomby + upgrade na R2, na R3 (54 g) uz nezbyde
         let mut app = App::new();
         app.add_plugins(MinimalPlugins).add_plugins(AssetPlugin::default())
             .insert_resource(sides).insert_resource(UpgradeAttempt::default())
@@ -86,10 +86,10 @@ mod tests {
         assert!(st.grid.blocked[0][0]); // upgrade bludiste nemeni
         let mut q = app.world_mut().query::<&Tower>();
         let t = q.iter(app.world()).next().unwrap();
-        assert_eq!((t.level, t.invested), (2, 85));
+        assert_eq!((t.level, t.invested), (2, 102));
     }
 
-    // postavi Chucka Norrise (Special) a zkusi ho vylepsit
+    // postavi Alt+F4 (Special) a zkusi ho vylepsit
     fn attempt_special_upgrade(mut commands: Commands, asset_server: Res<AssetServer>, mut sides: ResMut<Sides>, mut attempt: ResMut<UpgradeAttempt>, mut step: Local<u32>, towers: Query<(Entity, &Tower)>) {
         *step += 1;
         if *step == 1 {
@@ -118,7 +118,7 @@ mod tests {
         app.update();
         assert_eq!(app.world().resource::<UpgradeAttempt>().0, vec![false, true]);
         let st = app.world().resource::<Sides>().get(Side::Player);
-        assert_eq!((st.diamonds, st.gold), (0, 5000 - 400 - 320));
+        assert_eq!((st.diamonds, st.gold), (0, 5000 - 240 - 192));
     }
 
     #[test]
@@ -130,16 +130,16 @@ mod tests {
 
     #[test]
     fn basic_upgrades_cost_the_design_percentage_of_the_building_price() {
-        assert_eq!(tower_upgrade_cost(1, 1), Some(35));
-        assert_eq!(tower_upgrade_cost(1, 6), Some(130));
+        assert_eq!(tower_upgrade_cost(1, 1), Some(42));
+        assert_eq!(tower_upgrade_cost(1, 6), Some(156));
         assert_eq!(tower_upgrade_cost(1, 7), None);
     }
 
     #[test]
     fn special_upgrades_cost_eighty_and_one_hundred_thirty_percent_and_stop_at_rank_three() {
-        assert_eq!(tower_build_cost(16), 400);
-        assert_eq!(tower_upgrade_cost(16, 1), Some(320));
-        assert_eq!(tower_upgrade_cost(16, 2), Some(520));
+        assert_eq!(tower_build_cost(16), 240);
+        assert_eq!(tower_upgrade_cost(16, 1), Some(192));
+        assert_eq!(tower_upgrade_cost(16, 2), Some(312));
         assert_eq!(tower_upgrade_cost(16, 3), None);
     }
 
@@ -165,7 +165,7 @@ mod tests {
         app.world_mut().resource_mut::<Sides>().get_mut(Side::Player).diamonds = 1;
         app.update();
         assert_eq!(app.world().resource::<BuildAttempt>().0, Some(true));
-        assert_eq!(app.world().resource::<Sides>().get(Side::Player).gold, 100);
+        assert_eq!(app.world().resource::<Sides>().get(Side::Player).gold, 260);
         assert_eq!(app.world().resource::<Sides>().get(Side::Player).diamonds, 0);
         assert!(app.world().resource::<Sides>().get(Side::Player).grid.blocked[0][0]);
     }

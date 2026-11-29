@@ -63,11 +63,10 @@ pub fn round_system(
             for side in Side::ALL { sides.get_mut(side).gold += reward; }
             for t in towers.iter() {
                 if t.kind == crate::special::KASICKA {
-                    let bonus = if wave.0 % 5 == 0 { 104 } else { 4 };
-                    sides.get_mut(t.side).gold += bonus;
+                    sides.get_mut(t.side).gold += gdd::afk_farm_payout(t.level, wave.0);
                 } else if t.kind == crate::special::DOGE_MINER {
                     let st = sides.get_mut(t.side);
-                    st.gold += (8.0 * crate::special::special_ability_multiplier(t.level)).round() as i32;
+                    st.gold += gdd::browser_miner_payout(t.level);
                     if t.level >= 3 && !st.doge_moon_used {
                         st.doge_moon_used = true;
                         st.gold_boost_timer = 10.0;
@@ -211,7 +210,7 @@ pub fn spawn_creep(commands: &mut Commands, assets: &CreepAssets, meshes: &mut A
 // automaticka vlna z GDD 10 na zadane lajny: mali creepove, za nimi velci, uplne vzadu boss
 pub fn spawn_round_wave(commands: &mut Commands, meshes: &mut Assets<Mesh>, materials: &mut Assets<ColorMaterial>, assets: &CreepAssets, asset_server: &AssetServer, wave: u32, lanes: &[Side]) {
     let w = wave_def(wave);
-    let scale = gdd::map_hp_scale(); // mapa 7 x 14: HP z tabulky GDD x tolik
+    let scale = gdd::map_hp_scale(); // mapa 9 x 16: HP z tabulky GDD x tolik
     let mut lineup: Vec<(CreepType, CreepRole, Option<BossKind>, f32, u32)> = Vec::new();
     let small_leak = if wave >= gdd::LAST_WAVE { gdd::LEAK_BIG } else { gdd::LEAK_SMALL }; // vlna 30+: "smisena elite"
     for i in 0..w.small.1 {
@@ -1115,13 +1114,13 @@ pub fn income_system(
         let boosted = st.gold_boost_timer > 0.0;
         st.gold_boost_timer = (st.gold_boost_timer - time.delta_secs()).max(0.0);
         if !paused.0 && st.income.timer.tick(time.delta()).just_finished() {
-            // GDD 4.1: base + sendy, max 40 za tick (Doge Miner R3 docasne zdvoji)
+            // base + sendy, bez capu (Tezar v prohlizeci R3 docasne zdvoji)
             let multiplier = if boosted { 2 } else { 1 };
             st.gold += gdd::tick_income(st.income.amount as i32) * multiplier;
         }
     }
     let income = &sides.get(Side::Player).income;
-    let s = format!("Income za {:.0}s: +{} (max {})", income.timer.remaining_secs().ceil(), gdd::tick_income(income.amount as i32), gdd::INCOME_CAP); // za kolik s prijde a kolik
+    let s = format!("Income za {:.0}s: +{}", income.timer.remaining_secs().ceil(), gdd::tick_income(income.amount as i32)); // za kolik s prijde a kolik
     for mut t in q_text.iter_mut() { if t.0 != s { t.0 = s.clone(); } }
 }
 
