@@ -176,3 +176,8 @@
 - Novy vyvojovy prepinac `SHADER_DEMO=1` (s `AUTOPLAY=test`) postavi vsech 5 shaderovych vezi a pusti vlnu.
 - Overeno: `cargo test` 56 testu (novy test potvrzuje, ze Bevy delta pri stojicim prstu zustava a `TouchMoves` hlasi 0). Na PC `AUTOPLAY=test SHADER_DEMO=1` se screenshoty: vsech 5 vezi ma velikost policka, zadny velky text, shadery se zkompilovaly bez chyb a Aimbot.exe miri na creepy spravnym smerem. Dotykove posilani na telefonu jsem nezkousel.
 
+
+### 2026-12-05 - Nabidka vezi: nahore Basic, pod nimi Special
+
+- Nabidka vezi ve hre ma dva oddily: v prvnim radku Basic veze z balicku, pod nimi Special veze (nejdriv dve z balicku, pak ostatni zamcene). Drive byly v jednom zalamovanem seznamu, takze se Basic a Special michaly v jednom radku. V TEST rezimu plati totez, radky se zalamuji po 9.
+- Overeno: `cargo test` 56 testu, screenshot VS BOT na PC (radek 4 Basic, pod nim 2 radky Special).

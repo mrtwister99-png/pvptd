@@ -679,11 +679,12 @@ fn setup(
         p.spawn((Text::new(""), TextFont { font_size: 11.0, ..default() }, TextColor(Color::WHITE), TowerInfoText));
     });
 
-    // nabidka vezi k postaveni; v TEST rezimu vsech 25 vezi ve vic radcich.
-    // V normalni hre je videt cely balicek a pod nim vsechny specialni veze (zamcene, dokud na ne neni diamant).
-    let mut panel_kinds: Vec<u8> = player_deck.clone();
+    // nabidka vezi k postaveni: nahore radek Basic vezi z balicku, pod nim Special veze
+    // (nejdriv ty z balicku, pak ostatni zamcene). V TEST rezimu vsech 25 vezi, radky se zalamuji po 9.
+    let basic_kinds: Vec<u8> = player_deck.iter().copied().filter(|k| !constants::is_special_tower(*k)).collect();
+    let mut special_kinds: Vec<u8> = player_deck.iter().copied().filter(|k| constants::is_special_tower(*k)).collect();
     for (kind, _) in constants::ALL_TOWERS.iter() {
-        if constants::is_special_tower(*kind) && !panel_kinds.contains(kind) { panel_kinds.push(*kind); }
+        if constants::is_special_tower(*kind) && !special_kinds.contains(kind) { special_kinds.push(*kind); }
     }
     let per_row = if test { 9 } else { 5 };
     let panel_w = per_row as f32 * 44.0 + (per_row as f32 - 1.0) * 6.0 + 12.0;
@@ -694,10 +695,8 @@ fn setup(
             bottom: Val::Px(98.0 + SAFE_BOTTOM),
             width: Val::Px(panel_w),
             margin: UiRect { left: Val::Px(-panel_w / 2.0), ..default() },
-            flex_direction: FlexDirection::Row,
-            flex_wrap: FlexWrap::Wrap,
-            row_gap: Val::Px(6.0),
-            column_gap: Val::Px(6.0),
+            flex_direction: FlexDirection::Column,
+            row_gap: Val::Px(8.0),
             padding: UiRect::all(Val::Px(6.0)),
             display: Display::None,
             ..default()
@@ -706,16 +705,28 @@ fn setup(
         GlobalZIndex(20),
         BuildTowerPanel,
     )).with_children(|panel| {
-        for &kind in &panel_kinds {
-            let def = tower_def::get_tower_def(kind, 1);
-            let in_deck = player_deck.contains(&kind);
-            panel.spawn((
-                Button,
-                Node { width: Val::Px(44.0), height: Val::Px(40.0), justify_content: JustifyContent::Center, align_items: AlignItems::Center, ..default() },
-                BackgroundColor(if in_deck { def.color } else { Color::srgb(0.14, 0.14, 0.16) }),
-                BuildTowerButton(kind),
-            )).with_children(|button| {
-                button.spawn((Text::new(constants::tower_tag(kind)), TextFont { font_size: 10.0, ..default() }, TextColor(Color::WHITE)));
+        for kinds in [&basic_kinds, &special_kinds] {
+            if kinds.is_empty() { continue; }
+            panel.spawn(Node {
+                width: Val::Percent(100.0),
+                flex_direction: FlexDirection::Row,
+                flex_wrap: FlexWrap::Wrap,
+                row_gap: Val::Px(6.0),
+                column_gap: Val::Px(6.0),
+                ..default()
+            }).with_children(|row| {
+                for &kind in kinds.iter() {
+                    let def = tower_def::get_tower_def(kind, 1);
+                    let in_deck = player_deck.contains(&kind);
+                    row.spawn((
+                        Button,
+                        Node { width: Val::Px(44.0), height: Val::Px(40.0), justify_content: JustifyContent::Center, align_items: AlignItems::Center, ..default() },
+                        BackgroundColor(if in_deck { def.color } else { Color::srgb(0.14, 0.14, 0.16) }),
+                        BuildTowerButton(kind),
+                    )).with_children(|button| {
+                        button.spawn((Text::new(constants::tower_tag(kind)), TextFont { font_size: 10.0, ..default() }, TextColor(Color::WHITE)));
+                    });
+                }
             });
         }
     });
