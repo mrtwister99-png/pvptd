@@ -22,7 +22,8 @@ fn sd_box(p: vec2<f32>, b: vec2<f32>) -> f32 {
 fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let t = params.time.x;
     let aim = params.time.y;
-    let uv = in.uv * 2.0 - 1.0;
+    // UV v Bevy roste dolu, svet nahoru: Y se otoci, jinak hlava miri zrcadlove
+    let uv = vec2<f32>(in.uv.x * 2.0 - 1.0, 1.0 - in.uv.y * 2.0);
 
     // ohraniceni na ctvercove policko
     let tile_mask = sd_box(uv, vec2<f32>(0.95));
@@ -61,7 +62,8 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     }
 
     // 4. otocna mrazici hlava (hlavy se staci za creepem)
-    let p = rot(aim) * uv;
+    let shot = exp(-params.time.z * 9.0); // zablesk pri skutecnem vystrelu
+    let p = rot(aim) * (uv + vec2<f32>(cos(aim), sin(aim)) * shot * 0.06); // zpetny raz hlavy
     let head = sd_box(p, vec2<f32>(0.32, 0.27)) - 0.03;
     let p_prong = p - vec2<f32>(0.40, 0.0);
     let prong = sd_box(p_prong, vec2<f32>(0.24, 0.07)) - 0.02;
@@ -78,7 +80,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
         // svitici jadro
         let core = length(p) - 0.16;
         if (core < 0.0) {
-            col = vec3<f32>(0.45, 0.95, 1.0) * (1.0 + 0.35 * sin(t * 4.0));
+            col = vec3<f32>(0.45, 0.95, 1.0) * (1.0 + 0.35 * sin(t * 4.0) + shot * 1.2);
         }
         col = col + vec3<f32>(0.35, 0.65, 0.85) * smoothstep(-0.03, 0.0, turret) * 0.7;
     }
@@ -86,6 +88,10 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     // 5. jemny mrazivy opar kolem veze
     let mist = smoothstep(0.55, 0.95, length(uv));
     col = col + vec3<f32>(0.15, 0.40, 0.55) * mist * (0.35 + 0.15 * sin(t * 1.3));
+
+    // mrazivy zablesk na spicce pri vystrelu
+    let flash = length(p - vec2<f32>(0.72, 0.0));
+    col = col + vec3<f32>(0.6, 0.9, 1.0) * shot * smoothstep(0.28, 0.0, flash) * 1.5;
 
     // ramecek policka (ledove modry)
     let border = vec3<f32>(0.25, 0.55, 0.75);

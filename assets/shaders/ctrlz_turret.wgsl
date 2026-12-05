@@ -27,7 +27,8 @@ fn chevron_pattern(p: vec2<f32>) -> f32 {
 @fragment
 fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let t = params.time.x;
-    let uv = in.uv * 2.0 - 1.0;
+    // UV v Bevy roste dolu, svet nahoru: Y se otoci, jinak hlava miri zrcadlove
+    let uv = vec2<f32>(in.uv.x * 2.0 - 1.0, 1.0 - in.uv.y * 2.0);
 
     let tile_mask = sd_box(uv, vec2<f32>(0.95));
     if (tile_mask > 0.0) {
@@ -37,10 +38,11 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     // cyklus nabiieni a silneho uderu (slam) vpred
     // hlava miri na creep (uhel z uniformu)
     let angle = params.time.y;
-    let cycle = fract(t * 0.85);
-    // pomale natazeni dozadu (0 - 0.7), pak bleskovy uder vpred (0.7 - 1.0)
-    let charge = smoothstep(0.0, 0.7, cycle) * (1.0 - smoothstep(0.7, 0.76, cycle));
-    let slam = smoothstep(0.7, 0.75, cycle) * exp(-(cycle - 0.75) * 8.0);
+    // natazeni dozadu podle nabiti na dalsi ranu, bleskovy uder vpred pri skutecnem vystrelu
+    let since = params.time.z;
+    let charge = smoothstep(0.0, 1.0, fract(params.time.w)) * smoothstep(0.05, 0.25, since);
+    let slam = smoothstep(0.0, 0.03, since) * exp(-since * 7.0);
+    let wave_progress = since / 0.33;
     let punch_offset = -charge * 0.16 + slam * 0.22;
 
     // 1. zakladna (tezka kotva proti zpetnemu razu)
@@ -102,8 +104,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     }
 
     // 3. expandujici tlakova vlna pri uderu
-    if (cycle > 0.72) {
-        let wave_progress = (cycle - 0.72) / 0.28;
+    if (wave_progress < 1.0) {
         let p_wave = p_turret - vec2<f32>(0.45 + wave_progress * 0.7, 0.0);
         let arc = abs(length(p_wave + vec2<f32>(0.3, 0.0)) - (0.45 + wave_progress * 0.4));
         let wave_mask = smoothstep(0.06, 0.0, arc) * step(0.0, p_wave.x + 0.1) * smoothstep(0.6, 0.2, abs(p_wave.y));

@@ -23,7 +23,8 @@ fn sd_box(p: vec2<f32>, b: vec2<f32>) -> f32 {
 @fragment
 fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let t = params.time.x;
-    let uv = in.uv * 2.0 - 1.0;
+    // UV v Bevy roste dolu, svet nahoru: Y se otoci, jinak hlava miri zrcadlove
+    let uv = vec2<f32>(in.uv.x * 2.0 - 1.0, 1.0 - in.uv.y * 2.0);
 
     let tile_mask = sd_box(uv, vec2<f32>(0.95));
     if (tile_mask > 0.0) {
@@ -31,9 +32,9 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     }
 
     // cyklus strelby: kazdy 3. vystrel je 3x crit
-    let shot_index = floor(t * 1.4);
-    let fire_cycle = fract(t * 1.4);
-    let is_crit = (shot_index % 3.0) == 2.0; // 3. vystrel = 3x dmg
+    let shot_index = floor(params.time.w);
+    let fire_cycle = params.time.z * 1.4; // jen pri skutecnem vystrelu
+    let is_crit = shot_index > 0.5 && (shot_index % 3.0) < 0.5; // kazdy 3. vystrel = 3x dmg
 
     let recoil = exp(-fire_cycle * 8.0) * select(0.09, 0.18, is_crit);
     let flash = exp(-fire_cycle * 10.0);

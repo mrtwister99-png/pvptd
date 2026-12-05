@@ -3,7 +3,7 @@
 #import bevy_sprite::mesh2d_vertex_output::VertexOutput
 
 struct CookedParams {
-    time: vec4<f32>, // x = cas ve sekundach, y = uhel mireni hlavy veze
+    time: vec4<f32>, // x = cas (s), y = uhel mireni, z = s od posledniho vystrelu, w = pocet vystrelu + nabiti 0..1
 }
 @group(2) @binding(0) var<uniform> params: CookedParams;
 
@@ -45,7 +45,8 @@ fn sd_box(p: vec2<f32>, b: vec2<f32>) -> f32 {
 @fragment
 fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let t = params.time.x;
-    let uv = in.uv * 2.0 - 1.0;
+    // UV v Bevy roste dolu, svet nahoru: Y se otoci, jinak hlava miri zrcadlove
+    let uv = vec2<f32>(in.uv.x * 2.0 - 1.0, 1.0 - in.uv.y * 2.0);
 
     // ohraniceni na ctvercove policko
     let tile_mask = sd_box(uv, vec2<f32>(0.95));
@@ -54,11 +55,12 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     }
 
     // --- rychla kadence a stridani hlavni ---
-    let fire_rate = 6.5;
-    let cycle_l = fract(t * fire_rate);
-    let cycle_r = fract(t * fire_rate + 0.5); // prava strili presne mezi levou
-    let shot_l = exp(-cycle_l * 9.0);
-    let shot_r = exp(-cycle_r * 9.0);
+    // jen pri skutecnem vystrelu; hlavne se stridaji podle sudeho/licheho vystrelu
+    let since = params.time.z;
+    let kick = exp(-since * 45.0);
+    let left = (floor(params.time.w) % 2.0) < 0.5;
+    let shot_l = select(0.0, kick, left);
+    let shot_r = select(kick, 0.0, left);
     let any_shot = max(shot_l, shot_r);
 
     // mikrootresy cele veze pri kazde tvrde rane

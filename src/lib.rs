@@ -56,6 +56,7 @@ pub fn main() {
         .insert_resource(KeyControl::default())
         .insert_resource(MatchStats::default())
         .init_resource::<GameMode>()
+        .add_plugins(utils::TouchMovesPlugin)
         .add_systems(OnEnter(AppState::DeckSelect), deck::spawn_deck_screen)
         .add_systems(OnExit(AppState::DeckSelect), deck::despawn_deck_screen)
         .add_systems(Update, (deck::deck_input_system, deck::deck_display_system).run_if(in_state(AppState::DeckSelect)))

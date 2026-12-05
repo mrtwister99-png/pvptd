@@ -90,3 +90,66 @@ fn query_insets(env: &mut jni::JNIEnv, activity: &jni::objects::JObject) -> jni:
 // mimo Android zadne okraje
 #[cfg(not(target_os = "android"))]
 pub fn android_insets_px() -> Option<(i32, i32, i32, i32)> { None }
+// === POHYB PRSTU ZA TENTO SNIMEK ===
+// Bevy 0.15 Touch::delta() se nevynuluje, kdyz prst stoji (bez novych dotykovych udalosti zustava
+// posledni pohyb). Kdo ho scital kazdy snimek, tomu klepnuti "naroslo" v tah: jednotky z panelu S
+// se neposilaly a panel i kamera ujizdely, i kdyz prst jen drzel. Tady je skutecny pohyb za snimek.
+#[derive(Resource, Default)]
+pub struct TouchMoves {
+    last: std::collections::HashMap<u64, Vec2>,
+    delta: std::collections::HashMap<u64, Vec2>,
+}
+
+impl TouchMoves {
+    // o kolik se prst `id` pohnul od minuleho snimku (0, kdyz stoji)
+    pub fn delta(&self, id: u64) -> Vec2 { self.delta.get(&id).copied().unwrap_or(Vec2::ZERO) }
+}
+
+pub fn touch_moves_system(touches: Res<Touches>, mut moves: ResMut<TouchMoves>) {
+    moves.delta.clear();
+    let mut seen = Vec::new();
+    for t in touches.iter().chain(touches.iter_just_released()) {
+        let id = t.id();
+        let pos = t.position();
+        let prev = moves.last.get(&id).copied().unwrap_or(t.start_position());
+        moves.delta.insert(id, pos - prev);
+        moves.last.insert(id, pos);
+        seen.push(id);
+    }
+    moves.last.retain(|id, _| seen.contains(id));
+}
+
+pub struct TouchMovesPlugin;
+impl Plugin for TouchMovesPlugin {
+    fn build(&self, app: &mut App) {
+        app.init_resource::<TouchMoves>()
+            .add_systems(PreUpdate, touch_moves_system.after(bevy::input::InputSystem));
+    }
+}
+
+#[cfg(test)]
+mod touch_tests {
+    use super::*;
+    use bevy::input::touch::{TouchInput, TouchPhase};
+
+    fn touch(app: &mut App, phase: TouchPhase, pos: Vec2) {
+        let window = app.world_mut().spawn_empty().id();
+        app.world_mut().send_event(TouchInput { phase, position: pos, window, force: None, id: 1 });
+    }
+
+    #[test]
+    fn finger_that_stops_moving_reports_no_motion() {
+        let mut app = App::new();
+        app.add_plugins((MinimalPlugins, bevy::input::InputPlugin, TouchMovesPlugin));
+        touch(&mut app, TouchPhase::Started, Vec2::new(100.0, 100.0));
+        app.update();
+        touch(&mut app, TouchPhase::Moved, Vec2::new(103.0, 100.0));
+        app.update();
+        assert_eq!(app.world().resource::<TouchMoves>().delta(1), Vec2::new(3.0, 0.0));
+        // prst stoji: zadna udalost, Bevy delta() by porad hlasilo 3 px
+        for _ in 0..10 { app.update(); }
+        assert_eq!(app.world().resource::<TouchMoves>().delta(1), Vec2::ZERO);
+        let t = app.world().resource::<Touches>().get_pressed(1).unwrap().delta();
+        assert_eq!(t, Vec2::new(3.0, 0.0), "Bevy delta zustava, proto vlastni TouchMoves");
+    }
+}

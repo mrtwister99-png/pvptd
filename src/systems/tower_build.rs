@@ -201,8 +201,8 @@ pub fn spawn_tower(commands: &mut Commands, asset_server: &AssetServer, side: Si
         Tower { side, damage_min: def.dmg_min, damage_max: def.dmg_max, range: def.range, fire_rate, cooldown: 0.0, kind, col, row, level: rank, splash: def.splash, slow_per_hit: def.slow_per, slow_max: def.slow_max, push_chance: def.push_chance, push_dist: def.push_dist, dot_dps: def.dot_dps, dot_duration: def.dot_dur, chain_targets: def.chain, hit_count: 0, last_ability_wave: 0, dj_drop_timer: 10.0, invested },
     )).with_children(|p| {
         p.spawn((Text2d::new(format!("R{}", rank)), TextFont { font_size: 11.0, ..default() }, TextColor(Color::WHITE), Transform::from_xyz(0.0, -18.0, 1.0), TowerLevelText));
-        // vez bez ikony: zkratka nazvu doprostred ctverecku, at se daji rozeznat (Glitch Injector ma shader, zadny text)
-        if tower_icon_path(kind).is_none() && kind != crate::constants::GLITCH_INJECTOR {
+        // vez bez ikony: zkratka nazvu doprostred ctverecku, at se daji rozeznat (shaderove veze se poznaji podle vzhledu, zadny text)
+        if tower_icon_path(kind).is_none() && !crate::fx::shader_tower(kind) {
             p.spawn((Text2d::new(crate::constants::tower_tag(kind)), TextFont { font_size: 12.0, ..default() }, TextColor(Color::BLACK), Transform::from_xyz(0.0, 3.0, 1.0)));
         }
     });
@@ -433,10 +433,10 @@ pub fn pointer_system(
     if touches.iter_just_pressed().next().is_some() && touches.iter().count() == 1 { *tap = (0.0, false, false); } // novy dotyk
     if touches.iter().count() >= 2 { tap.1 = true; }
     if q_ui.iter().any(|i| *i != Interaction::None) { tap.2 = true; }
-    for t in touches.iter() { tap.0 += t.delta().length(); }
+    for t in touches.iter().chain(touches.iter_just_released()) { tap.0 = tap.0.max(t.distance().length()); } // vzdalenost od mista dotyku
     if let Some(t) = touches.iter_just_released().next() {
         pointer.pos = Some(t.position());
-        pointer.pressed = tap.0 <= 8.0 && !tap.1 && !tap.2;
+        pointer.pressed = tap.0 <= 12.0 && !tap.1 && !tap.2;
     } else if let Some(t) = touches.iter().next() {
         pointer.pos = Some(t.position()); // prst drzi na displeji
     } else if let Ok(window) = windows.get_single() {
@@ -670,6 +670,7 @@ const SEND_VIEW_H: f32 = 5.0 * SEND_ITEM + 4.0 * SEND_GAP; // viditelna vyska pa
 pub fn send_panel_scroll_system(
     mut wheel: EventReader<bevy::input::mouse::MouseWheel>,
     touches: Res<Touches>,
+    moves: Res<crate::utils::TouchMoves>,
     panels: Res<PanelsOpen>,
     mut q: Query<&mut ScrollPosition, With<SendPanel>>,
 ) {
@@ -678,7 +679,7 @@ pub fn send_panel_scroll_system(
     for ev in wheel.read() {
         dy -= match ev.unit { bevy::input::mouse::MouseScrollUnit::Line => ev.y * 30.0, bevy::input::mouse::MouseScrollUnit::Pixel => ev.y };
     }
-    for t in touches.iter() { dy -= t.delta().y; } // tah prstem
+    for t in touches.iter() { dy -= moves.delta(t.id()).y; } // tah prstem (skutecny pohyb za snimek)
     if dy == 0.0 { return; }
     let rows = (crate::wave_def::SEND_COUNT as f32 / 2.0).ceil();
     let content_h = rows * SEND_ITEM + (rows - 1.0) * SEND_GAP;
@@ -703,6 +704,7 @@ pub fn camera_gesture_system(
     mut cam: Query<&mut Transform, With<Camera2d>>,
     mut last_dist: Local<Option<f32>>, // vzdalenost prstu v minulem snimku (zoom)
     mut drag: Local<f32>,              // kolik se prst pohnul od dotyku
+    moves: Res<crate::utils::TouchMoves>,
     insets: Res<SafeInsets>,           // okraje systemovych list
     mut last_extra: Local<f32>,        // posledni posun kamery podle okraju
     view: Res<ViewSide>,               // na kterou lajnu se divame
@@ -729,10 +731,11 @@ pub fn camera_gesture_system(
         // jeden prst: tah = posun (jen mimo tlacitka a kdyz neni otevreny panel jednotek, ten se taky posouva tahem)
         (Some(a), None) => {
             *last_dist = None;
-            *drag += a.delta().length();
+            let d = moves.delta(a.id()); // skutecny pohyb za snimek (Touch::delta() pri stojicim prstu nezmizi)
+            *drag += d.length();
             if *drag > CAM_DRAG_MIN && !panels.send && !q_ui.iter().any(|i| *i != Interaction::None) {
-                dy += a.delta().y * scale; // obsah jede s prstem: prst dolu = kamera nahoru
-                dx -= a.delta().x * scale; // prst doprava = kamera doleva
+                dy += d.y * scale; // obsah jede s prstem: prst dolu = kamera nahoru
+                dx -= d.x * scale; // prst doprava = kamera doleva
             }
         }
         _ => { *last_dist = None; }

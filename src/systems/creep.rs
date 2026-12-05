@@ -756,7 +756,9 @@ pub fn send_unit_system(
             }
         }};
     }
-    for t in touches.iter() { *moved += t.delta().length(); }
+    // jak daleko je prst od mista stisku (Touch::delta() se v Bevy 0.15 pri stojicim prstu nevynuluje,
+    // takze scitani delty delalo z kazdeho klepnuti tah a jednotka se neposlala)
+    for t in touches.iter().chain(touches.iter_just_released()) { *moved = moved.max(t.distance().length()); }
     for (interaction, item) in q_items.iter() {
         let kind = send_item_tap(*interaction, item.0, &mut pressed, &mut moved);
         let Some(kind) = kind else { continue; };
@@ -1218,7 +1220,22 @@ pub fn test_mode_system(
     assets: Res<CreepAssets>,
     asset_server: Res<AssetServer>,
     q_wave: Query<&Interaction, (Changed<Interaction>, With<crate::components::TestWaveButton>)>,
+    mut demo_done: Local<bool>,
 ) {
+    // vyvoj: SHADER_DEMO=1 postavi vsech 5 shaderovych vezi a pusti vlnu (kontrola vzhledu bez klikani)
+    if !*demo_done && std::env::var("SHADER_DEMO").is_ok() {
+        *demo_done = true;
+        let kinds = [crate::constants::GLITCH_INJECTOR, crate::special::NERFKA, crate::special::PEPA, crate::special::SNIPER, crate::special::MRAZAK];
+        for (i, kind) in kinds.into_iter().enumerate() {
+            let (row, col) = (ROWS / 2, i + 1);
+            sides.get_mut(Side::Player).grid.blocked[row][col] = true;
+            crate::systems::tower_build::spawn_tower(&mut commands, &asset_server, Side::Player, kind, 1, row, col, 0);
+        }
+        let st = sides.get_mut(Side::Player);
+        st.path.dist = crate::utils::compute_path(&st.grid.blocked);
+        wave.0 += 3;
+        spawn_round_wave(&mut commands, &mut meshes, &mut materials, &assets, &asset_server, wave.0, &[Side::Player]);
+    }
     let st = sides.get_mut(Side::Player);
     if st.gold != TEST_GOLD { st.gold = TEST_GOLD; }
     if st.diamonds != TEST_DIAMONDS { st.diamonds = TEST_DIAMONDS; }

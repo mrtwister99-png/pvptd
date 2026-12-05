@@ -36,7 +36,7 @@ fx_material!(ShockwaveMaterial, "shaders/shockwave.wgsl");
 // === SHADEROVE VEZE A JEJICH STRELY ===
 // Kazda vez ma vlastni shader, cas jde do materialu v uniformu (TimeParams.t.x).
 #[derive(ShaderType, Clone, Copy, Debug, Default)]
-pub struct TimeParams { pub t: Vec4 } // x = cas ve sekundach, y = uhel mireni hlavy veze (rad)
+pub struct TimeParams { pub t: Vec4 } // x = cas (s), y = uhel mireni hlavy (rad), z = s od posledniho vystrelu, w = pocet vystrelu + nabiti (0..1)
 
 macro_rules! time_material {
     ($name:ident, $path:literal) => {
@@ -74,8 +74,12 @@ pub enum TurretGfx {
 }
 
 // aktualni natoceni hlavy veze (plynule se staci za cilem)
-#[derive(Component, Default)]
-pub struct TurretAim { pub angle: f32 }
+// a kdy naposledy vystrelila (animace hlavne bezi jen pri skutecnem vystrelu)
+#[derive(Component)]
+pub struct TurretAim { pub angle: f32, pub last_shots: u32, pub since_shot: f32 }
+impl Default for TurretAim {
+    fn default() -> Self { Self { angle: 0.0, last_shots: 0, since_shot: 99.0 } }
+}
 
 // ktera vez vlastni ktery material - po odstraneni veze (prodej, upgrade, konec zapasu) se material uvolni
 #[derive(Resource, Default)]
@@ -85,6 +89,7 @@ pub struct TurretMats { pub map: std::collections::HashMap<Entity, TurretGfx> }
 #[derive(Resource, Default)]
 pub struct ShaderMats {
     pub quad: Handle<Mesh>,
+    pub turret_quad: Handle<Mesh>, // ctverec velikosti policka (vez se nesmi skalovat, jinak naroste i text R1 nad ni)
     pub glitch_bullet: Handle<GlitchBulletMaterial>,
     pub frost_bullet: Handle<FrostBulletMaterial>,
     pub cooked_bullet: Handle<CookedBulletMaterial>,
@@ -93,7 +98,7 @@ pub struct ShaderMats {
 }
 
 // vez, ktera se kresli shaderem (None = barevny ctverecek / ikona)
-fn shader_tower(kind: u8) -> bool {
+pub fn shader_tower(kind: u8) -> bool {
     matches!(
         kind,
         crate::constants::GLITCH_INJECTOR
@@ -192,8 +197,7 @@ fn shader_tower_visual_system(
     let t = TimeParams::default();
     for (e, tower, mut tf) in q.iter_mut() {
         if !shader_tower(tower.kind) || crate::constants::tower_icon_path(tower.kind).is_some() { continue; }
-        let s = crate::constants::CELL - 2.0;
-        tf.scale = Vec3::new(s, s, 1.0);
+        tf.scale = Vec3::ONE; // velikost dava mesh, ne scale (deti veze = texty by se zvetsily s ni)
         clear_turret_visual(&mut commands, e);
         // vlastni material pro kazdou vez: do time.y se pise uhel mireni
         match tower.kind {
@@ -223,7 +227,7 @@ fn shader_tower_visual_system(
                 commands.entity(e).insert((MeshMaterial2d(h.clone()), TurretGfx::Aimbot(h)));
             }
         }
-        commands.entity(e).insert((Mesh2d(mats.quad.clone()), TurretAim::default()));
+        commands.entity(e).insert((Mesh2d(mats.turret_quad.clone()), TurretAim { last_shots: tower.hit_count, ..default() }));
     }
 }
 
@@ -255,12 +259,22 @@ fn turret_aim_system(
                 wanted = Some(v.y.atan2(v.x));
             }
         }
+        // novy vystrel = hit_count se zvedl (tower_shoot ho zvysuje pri kazde rane)
+        if tower.hit_count != aim.last_shots {
+            aim.last_shots = tower.hit_count;
+            aim.since_shot = 0.0;
+        } else {
+            aim.since_shot = (aim.since_shot + time.delta_secs()).min(99.0);
+        }
+        // nabiti na dalsi ranu 0..1 (kdyz vez stoji bez cile, zustane nabita)
+        let interval = 1.0 / tower.fire_rate.max(0.01);
+        let charge = (1.0 - tower.cooldown.max(0.0) / interval).clamp(0.0, 0.999);
         if let Some(target) = wanted {
             // otoceni po kratsi strane kruhu
             let diff = (target - aim.angle + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
             aim.angle += diff * turn;
         }
-        let t = Vec4::new(now, aim.angle, 0.0, 0.0);
+        let t = Vec4::new(now, aim.angle, aim.since_shot, (tower.hit_count % 3000) as f32 + charge);
         match gfx {
             TurretGfx::Glitch(h) => { if let Some(m) = glitch_turrets.get_mut(h) { m.time.t = t; } }
             TurretGfx::Cooked(h) => { if let Some(m) = cooked_turrets.get_mut(h) { m.time.t = t; } }
@@ -328,8 +342,10 @@ pub fn setup_fx(
 ) {
     let quad = meshes.add(Rectangle::new(1.0, 1.0));
     let t = TimeParams::default();
+    let cell = crate::constants::CELL - 2.0;
     commands.insert_resource(ShaderMats {
         quad: quad.clone(),
+        turret_quad: meshes.add(Rectangle::new(cell, cell)),
         glitch_bullet: glitch_bullets.add(GlitchBulletMaterial { time: t }),
         frost_bullet: frost_bullets.add(FrostBulletMaterial { time: t }),
         cooked_bullet: cooked_bullets.add(CookedBulletMaterial { time: t }),

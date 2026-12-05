@@ -43,7 +43,7 @@ fn render_turret(uv_in: vec2<f32>, t: f32, glitch_power: f32, aim: f32) -> vec3<
 
     // mireni (hlava se otaci za creepem) a cyklus vstriku (rychle bodnuti dopredu)
     let angle = aim;
-    let fire_cycle = fract(t * 1.35);
+    let fire_cycle = params.time.z * 3.3; // jen pri skutecnem vystrelu
     let inject_thrust = smoothstep(0.0, 0.08, fire_cycle) * exp(-fire_cycle * 5.5);
     let flash = exp(-fire_cycle * 8.0);
 
@@ -125,7 +125,8 @@ fn render_turret(uv_in: vec2<f32>, t: f32, glitch_power: f32, aim: f32) -> vec3<
 @fragment
 fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let t = params.time.x;
-    let uv = in.uv * 2.0 - 1.0;
+    // UV v Bevy roste dolu, svet nahoru: Y se otoci, jinak hlava miri zrcadlove
+    let uv = vec2<f32>(in.uv.x * 2.0 - 1.0, 1.0 - in.uv.y * 2.0);
 
     // ohraniceni na ctvercove policko
     let tile_mask = sd_box(uv, vec2<f32>(0.95));
@@ -135,7 +136,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
 
     // nahodne pulzy nestability veze (kazdou chvili se "sekne")
     let burst = step(0.82, hash11(floor(t * 4.5)));
-    let fire_pulse = exp(-fract(t * 1.35) * 8.0);
+    let fire_pulse = exp(-params.time.z * 26.0);
     let glitch_power = max(burst * 0.7, fire_pulse);
 
     // 5. chromaticka aberace (rozpad na R, G, B kanaly)
