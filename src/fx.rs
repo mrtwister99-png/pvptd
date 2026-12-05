@@ -36,7 +36,7 @@ fx_material!(ShockwaveMaterial, "shaders/shockwave.wgsl");
 // === SHADEROVE VEZE A JEJICH STRELY ===
 // Kazda vez ma vlastni shader, cas jde do materialu v uniformu (TimeParams.t.x).
 #[derive(ShaderType, Clone, Copy, Debug, Default)]
-pub struct TimeParams { pub t: Vec4 } // x = cas ve sekundach
+pub struct TimeParams { pub t: Vec4 } // x = cas ve sekundach, y = uhel mireni hlavy veze (rad)
 
 macro_rules! time_material {
     ($name:ident, $path:literal) => {
@@ -60,6 +60,20 @@ time_material!(CtrlZTurretMaterial, "shaders/ctrlz_turret.wgsl");
 time_material!(CtrlZBulletMaterial, "shaders/ctrlz_bullet.wgsl");
 time_material!(AimbotTurretMaterial, "shaders/aimbot_turret.wgsl");
 time_material!(AimbotBulletMaterial, "shaders/aimbot_bullet.wgsl");
+
+// kazda shaderova vez ma vlastni material (uhel mireni se u kazde veze lisi) -
+// vytvari se ve shader_tower_visual_system a uklada do komponenty TurretGfx
+#[derive(Component)]
+pub enum TurretGfx {
+    Glitch(Handle<GlitchTurretMaterial>),
+    Cooked(Handle<CookedTurretMaterial>),
+    CtrlZ(Handle<CtrlZTurretMaterial>),
+    Aimbot(Handle<AimbotTurretMaterial>),
+}
+
+// aktualni natoceni hlavy veze (plynule se staci za cilem)
+#[derive(Component, Default)]
+pub struct TurretAim { pub angle: f32 }
 
 // sdilene materialy (cas se do nich pise kazdy snimek) a ctverec pro mesh
 #[derive(Resource, Default)]
@@ -144,21 +158,81 @@ fn shader_time_system(
 fn shader_tower_visual_system(
     mut commands: Commands,
     mats: Res<ShaderMats>,
+    mut glitch_turrets: ResMut<Assets<GlitchTurretMaterial>>,
+    mut cooked_turrets: ResMut<Assets<CookedTurretMaterial>>,
+    mut ctrlz_turrets: ResMut<Assets<CtrlZTurretMaterial>>,
+    mut aimbot_turrets: ResMut<Assets<AimbotTurretMaterial>>,
     mut q: Query<(Entity, &crate::components::Tower, &mut Transform), Added<crate::components::Tower>>,
 ) {
     if q.is_empty() { return; }
+    let t = TimeParams::default();
     for (e, tower, mut tf) in q.iter_mut() {
         if !shader_tower(tower.kind) || crate::constants::tower_icon_path(tower.kind).is_some() { continue; }
         let s = crate::constants::CELL - 2.0;
         tf.scale = Vec3::new(s, s, 1.0);
         clear_turret_visual(&mut commands, e);
+        // vlastni material pro kazdou vez: do time.y se pise uhel mireni
         match tower.kind {
-            crate::constants::GLITCH_INJECTOR => { commands.entity(e).insert(MeshMaterial2d(mats.glitch_turret.clone())); }
-            crate::special::NERFKA => { commands.entity(e).insert(MeshMaterial2d(mats.cooked_turret.clone())); }
-            crate::special::PEPA => { commands.entity(e).insert(MeshMaterial2d(mats.ctrlz_turret.clone())); }
-            _ => { commands.entity(e).insert(MeshMaterial2d(mats.aimbot_turret.clone())); }
+            crate::constants::GLITCH_INJECTOR => {
+                let h = glitch_turrets.add(GlitchTurretMaterial { time: t });
+                commands.entity(e).insert((MeshMaterial2d(h.clone()), TurretGfx::Glitch(h)));
+            }
+            crate::special::NERFKA => {
+                let h = cooked_turrets.add(CookedTurretMaterial { time: t });
+                commands.entity(e).insert((MeshMaterial2d(h.clone()), TurretGfx::Cooked(h)));
+            }
+            crate::special::PEPA => {
+                let h = ctrlz_turrets.add(CtrlZTurretMaterial { time: t });
+                commands.entity(e).insert((MeshMaterial2d(h.clone()), TurretGfx::CtrlZ(h)));
+            }
+            _ => {
+                let h = aimbot_turrets.add(AimbotTurretMaterial { time: t });
+                commands.entity(e).insert((MeshMaterial2d(h.clone()), TurretGfx::Aimbot(h)));
+            }
         }
-        commands.entity(e).insert(Mesh2d(mats.quad.clone()));
+        commands.entity(e).insert((Mesh2d(mats.quad.clone()), TurretAim::default()));
+    }
+}
+
+// hlava shaderove veze se otaci za nejblizsim creepem v dosahu (time.y = uhel v radianech)
+fn turret_aim_system(
+    time: Res<Time>,
+    mut q: Query<(&Transform, &crate::components::Tower, &TurretGfx, &mut TurretAim)>,
+    creeps: Query<&Transform, (With<crate::components::Creep>, Without<crate::components::Tower>)>,
+    mut glitch_turrets: ResMut<Assets<GlitchTurretMaterial>>,
+    mut cooked_turrets: ResMut<Assets<CookedTurretMaterial>>,
+    mut ctrlz_turrets: ResMut<Assets<CtrlZTurretMaterial>>,
+    mut aimbot_turrets: ResMut<Assets<AimbotTurretMaterial>>,
+) {
+    if q.is_empty() { return; }
+    let now = time.elapsed_secs();
+    let turn = 1.0 - (-14.0 * time.delta_secs()).exp(); // cim vyssi, tim rychlejsi otoceni
+    for (tf, tower, gfx, mut aim) in q.iter_mut() {
+        let pos = tf.translation.truncate();
+        let range_sq = tower.range * tower.range;
+        let mut best = f32::MAX;
+        let mut wanted: Option<f32> = None;
+        for c_tf in creeps.iter() {
+            let p = c_tf.translation.truncate();
+            let d = pos.distance_squared(p);
+            if d <= range_sq && d < best {
+                best = d;
+                let v = p - pos;
+                wanted = Some(v.y.atan2(v.x));
+            }
+        }
+        if let Some(target) = wanted {
+            // otoceni po kratsi strane kruhu
+            let diff = (target - aim.angle + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
+            aim.angle += diff * turn;
+        }
+        let t = Vec4::new(now, aim.angle, 0.0, 0.0);
+        match gfx {
+            TurretGfx::Glitch(h) => { if let Some(m) = glitch_turrets.get_mut(h) { m.time.t = t; } }
+            TurretGfx::Cooked(h) => { if let Some(m) = cooked_turrets.get_mut(h) { m.time.t = t; } }
+            TurretGfx::CtrlZ(h) => { if let Some(m) = ctrlz_turrets.get_mut(h) { m.time.t = t; } }
+            TurretGfx::Aimbot(h) => { if let Some(m) = aimbot_turrets.get_mut(h) { m.time.t = t; } }
+        }
     }
 }
 
@@ -180,7 +254,7 @@ impl Plugin for FxPlugin {
             Material2dPlugin::<AimbotBulletMaterial>::default(),
         ))
         .add_plugins(StatusFxPlugin)
-        .add_systems(Update, (shader_time_system, shader_tower_visual_system).run_if(resource_exists::<ShaderMats>));
+        .add_systems(Update, (shader_time_system, shader_tower_visual_system, turret_aim_system).run_if(resource_exists::<ShaderMats>));
     }
 }
 

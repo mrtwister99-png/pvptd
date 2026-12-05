@@ -3,7 +3,7 @@
 #import bevy_sprite::mesh2d_vertex_output::VertexOutput
 
 struct CookedParams {
-    time: vec4<f32>, // x = cas ve sekundach
+    time: vec4<f32>, // x = cas ve sekundach, y = uhel mireni hlavy veze
 }
 @group(2) @binding(0) var<uniform> params: CookedParams;
 
@@ -65,8 +65,8 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let shake = vec2<f32>(sin(t * 110.0), cos(t * 95.0)) * any_shot * 0.018;
     let p = uv + shake;
 
-    // rychle agresivni otaceni na cil
-    let angle = sin(t * 1.4) * 0.9 + cos(t * 0.7) * 0.4;
+    // hlava miri na creep (uhel z uniformu), pri rane se otrese
+    let angle = params.time.y + sin(t * 23.0) * 0.02 * any_shot;
 
     // 1. masivni prumyslova zakladna
     let base_dist = sd_box(p, vec2<f32>(0.74)) - 0.06;
@@ -100,8 +100,8 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
 
     // zakladna s cerno-zlutym varovnym pruhovanim
     if (base_dist < 0.0) {
-        col = vec3<f32>(0.14, 0.14, 0.16) * (0.85 + 0.3 * metal_noise);
-        if (base_dist > -0.12) {
+        col = vec3<f32>(0.22, 0.21, 0.24) * (0.85 + 0.3 * metal_noise);
+        if (base_dist > -0.08) {
             let hazard = step(0.5, fract((p.x + p.y) * 9.0));
             col = mix(vec3<f32>(0.12), vec3<f32>(0.95, 0.65, 0.05), hazard);
         }
@@ -118,7 +118,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
 
     // hlavne rozzhavene do cervena/oranzova od prehrati
     if (barrels < 0.0) {
-        let gun_metal = vec3<f32>(0.16, 0.16, 0.18) * (0.8 + 0.4 * metal_noise);
+        let gun_metal = vec3<f32>(0.34, 0.32, 0.34) * (0.8 + 0.4 * metal_noise);
         let heat = smoothstep(0.25, 0.78, p_turret.x);
         let cooked_glow = mix(vec3<f32>(0.8, 0.1, 0.0), vec3<f32>(1.0, 0.75, 0.1), heat * heat);
         col = mix(gun_metal, cooked_glow, heat * 0.85);
@@ -126,7 +126,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
 
     // pancerova kabina
     if (cabin < 0.0) {
-        col = vec3<f32>(0.22, 0.21, 0.23) * (0.85 + 0.3 * metal_noise);
+        col = vec3<f32>(0.38, 0.36, 0.39) * (0.85 + 0.3 * metal_noise);
 
         // rozzhavene chladici zebrovani na strese veze (pulzuje s vystrely)
         let p_vents = p_turret + vec2<f32>(0.12, 0.0);
@@ -153,7 +153,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     }
 
     // ramecek ctverce (zhne oranzove pri strelbe)
-    let border = mix(vec3<f32>(0.45, 0.35, 0.25), vec3<f32>(1.0, 0.5, 0.1), any_shot);
+    let border = mix(vec3<f32>(0.32, 0.24, 0.16), vec3<f32>(1.0, 0.5, 0.1), any_shot);
     col = mix(col, border, smoothstep(-0.02, 0.0, tile_mask));
 
     return vec4<f32>(col, 1.0);

@@ -3,7 +3,7 @@
 #import bevy_sprite::mesh2d_vertex_output::VertexOutput
 
 struct GlitchParams {
-    time: vec4<f32>, // x = cas ve sekundach
+    time: vec4<f32>, // x = cas ve sekundach, y = uhel mireni hlavy veze
 }
 @group(2) @binding(0) var<uniform> params: GlitchParams;
 
@@ -31,7 +31,7 @@ fn sd_box(p: vec2<f32>, b: vec2<f32>) -> f32 {
     return length(max(d, vec2<f32>(0.0))) + min(max(d.x, d.y), 0.0);
 }
 
-fn render_turret(uv_in: vec2<f32>, t: f32, glitch_power: f32) -> vec3<f32> {
+fn render_turret(uv_in: vec2<f32>, t: f32, glitch_power: f32, aim: f32) -> vec3<f32> {
     var uv = uv_in;
 
     // 1. horizontalni trhani obrazu (scanline glitch)
@@ -41,8 +41,8 @@ fn render_turret(uv_in: vec2<f32>, t: f32, glitch_power: f32) -> vec3<f32> {
         uv.x = uv.x + (hash11(slice_y + t) - 0.5) * (0.12 + glitch_power * 0.25);
     }
 
-    // mireni a cyklus vstriku (rychle bodnuti dopredu)
-    let angle = sin(t * 0.9) * 1.1 + t * 0.3;
+    // mireni (hlava se otaci za creepem) a cyklus vstriku (rychle bodnuti dopredu)
+    let angle = aim;
     let fire_cycle = fract(t * 1.35);
     let inject_thrust = smoothstep(0.0, 0.08, fire_cycle) * exp(-fire_cycle * 5.5);
     let flash = exp(-fire_cycle * 8.0);
@@ -140,9 +140,9 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
 
     // 5. chromaticka aberace (rozpad na R, G, B kanaly)
     let rgb_shift = vec2<f32>(0.012 + glitch_power * 0.045, 0.0);
-    let r = render_turret(uv + rgb_shift, t, glitch_power).r;
-    let g = render_turret(uv, t, glitch_power).g;
-    let b = render_turret(uv - rgb_shift, t, glitch_power).b;
+    let r = render_turret(uv + rgb_shift, t, glitch_power, params.time.y).r;
+    let g = render_turret(uv, t, glitch_power, params.time.y).g;
+    let b = render_turret(uv - rgb_shift, t, glitch_power, params.time.y).b;
     var col = vec3<f32>(r, g, b);
 
     // jemne CRT scanlines

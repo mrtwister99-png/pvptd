@@ -3,7 +3,7 @@
 #import bevy_sprite::mesh2d_vertex_output::VertexOutput
 
 struct AimbotParams {
-    time: vec4<f32>, // x = cas ve sekundach
+    time: vec4<f32>, // x = cas ve sekundach, y = uhel mireni hlavy veze
 }
 @group(2) @binding(0) var<uniform> params: AimbotParams;
 
@@ -38,9 +38,8 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let recoil = exp(-fire_cycle * 8.0) * select(0.09, 0.18, is_crit);
     let flash = exp(-fire_cycle * 10.0);
 
-    // presne, bleskove preevakani na cile (jako trenovany vojak)
-    let target_step = floor(t * 0.7);
-    let angle = sin(target_step * 2.3) * 1.1;
+    // presne mireni na cil (uhel z uniformu)
+    let angle = params.time.y;
 
     // 1. zakladna (takticky zkoseny bunkr)
     let base_dist = max(sd_box(uv, vec2<f32>(0.70)), sd_box(rot(0.785) * uv, vec2<f32>(0.78))) - 0.03;

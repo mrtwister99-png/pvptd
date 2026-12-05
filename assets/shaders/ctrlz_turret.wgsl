@@ -3,7 +3,7 @@
 #import bevy_sprite::mesh2d_vertex_output::VertexOutput
 
 struct CtrlZParams {
-    time: vec4<f32>, // x = cas ve sekundach
+    time: vec4<f32>, // x = cas ve sekundach, y = uhel mireni hlavy veze
 }
 @group(2) @binding(0) var<uniform> params: CtrlZParams;
 
@@ -35,7 +35,8 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     }
 
     // cyklus nabiieni a silneho uderu (slam) vpred
-    let angle = sin(t * 0.7) * 0.8;
+    // hlava miri na creep (uhel z uniformu)
+    let angle = params.time.y;
     let cycle = fract(t * 0.85);
     // pomale natazeni dozadu (0 - 0.7), pak bleskovy uder vpred (0.7 - 1.0)
     let charge = smoothstep(0.0, 0.7, cycle) * (1.0 - smoothstep(0.7, 0.76, cycle));

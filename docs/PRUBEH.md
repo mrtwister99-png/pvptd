@@ -136,3 +136,9 @@
 - Dylazdice vezi jsou kompaktnejsi (62x62, ikona 26, popis 8 px se zalamovanim do sirky), zmensen je i panel s popisem veze, aby se vsech 24 vezi veslo na jednu obrazovku v portrait rezimu.
 - Kdyz balicek neni plny (4 Basic + 2 Special, zadna vez dvakrat), objevi se u HOTOVO cervena hlaska s tim, co chybi; po doplneni zmizi a HOTOVO zezelená.
 - Overeno: `cargo check` bez chyb, `cargo test` 55 testu. Rozvrzeni na telefonu jsem nevidel.
+
+### 2026-12-05 - Shaderove veze se otaceji za creepem, Cooked je citelnejsi
+
+- Kazda shaderova vez (Glitch Injector, Cooked, Ctrl+Z, Aimbot.exe) ma vlastni material a v jeho uniformu uz leti i uhel mireni (`time.y`): hlava veze se plynule staci za nejblizsim creepem v dosahu (`turret_aim_system`, komponenty `TurretGfx` / `TurretAim`). Zakladna veze zustava stat, otaci se jen hlava.
+- Cooked shader je svetlejsi a citelnejsi: kov hlavni i kabiny je vyrazne svetlejsi, varovne pruhy na zakladne jsou uzsi, takze vez uz nečte jako tmavy pruhovany ctverec; pri rane se hlava jemne otrese.
+- Overeno: `cargo check` bez chyb, `cargo test` bez chyb. Vzhled ani mireni ve hre jsem nevidel (chybi `naga` pro validaci WGSL; zmeny jsou jen `params.time.y` misto puvodniho sin/cos uhlu).
