@@ -106,6 +106,14 @@ pub struct Bullet {
 #[derive(Component)] pub struct SlowDebuff { pub timer: Timer, pub factor: f32 }
 #[derive(Component)] pub struct BurnDebuff { pub timer: Timer, pub tick: Timer, pub dps: f32, pub level: u32, pub kind: u8 } // level a druh veze (efekty, damage typ)
 #[derive(Component)] pub struct StunDebuff { pub timer: Timer }
+// Loading: 99% - trvaly freeze: normalni creep uz se do konce kola nepohne (nezmrazi se znovu, jen stoji)
+#[derive(Component)] pub struct Frozen;
+// docasny freeze bosse: kazdy dalsi zasah mrazi kratsi dobu, po vycerpani je boss imunni
+#[derive(Component)] pub struct Freeze { pub timer: Timer }
+#[derive(Component)] pub struct FreezeResist { pub hits: u8 }
+#[derive(Component)] pub struct FreezeImmune;
+// strela veze Loading: 99% jen pozada o freeze, freeze_system ho pak aplikuje
+#[derive(Component)] pub struct FreezeRequest;
 #[derive(Component)] pub struct PoisonDebuff { pub timer: Timer, pub tick: Timer, pub dps: f32, pub level: u32, pub stacks: u8 }
 #[derive(Component)] pub struct DeathExplosion { pub damage: f32, pub radius: f32 }
 #[derive(Component)] pub struct DamageNumber { pub timer: Timer, pub vel: Vec2, pub active: bool }

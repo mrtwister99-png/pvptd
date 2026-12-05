@@ -233,13 +233,15 @@ pub fn spawn_round_wave(commands: &mut Commands, meshes: &mut Assets<Mesh>, mate
 
 pub fn move_creeps_maze(
     mut commands: Commands,
-    mut creeps: Query<(Entity, &mut Transform, &Creep, &Side, Option<&SlowDebuff>, Option<&crate::components::StunDebuff>, Option<&mut Knockback>, Option<&mut crate::components::Confused>, Option<&AuraSpeed>, Option<&RandomSpeed>), (With<Creep>, Without<crate::components::Tower>)>,
+    mut creeps: Query<(Entity, &mut Transform, &Creep, &Side, Option<&SlowDebuff>, Option<&crate::components::StunDebuff>, Option<&mut Knockback>, Option<&mut crate::components::Confused>, Option<&AuraSpeed>, Option<&RandomSpeed>, Has<crate::components::Frozen>, Option<&crate::components::Freeze>), (With<Creep>, Without<crate::components::Tower>)>,
     sides: Res<Sides>,
     time: Res<Time>,
     paused: Res<WavePaused>,
 ) {
     if paused.0 { return; }
-    for (e, mut tf, creep, &side, slow_opt, stun_opt, knock_opt, confused, aura_speed, random_speed) in creeps.iter_mut() {
+    for (e, mut tf, creep, &side, slow_opt, stun_opt, knock_opt, confused, aura_speed, random_speed, frozen, freezing) in creeps.iter_mut() {
+        // Loading: 99%: normalni creep zustava zmrzly do konce kola, boss jen po dobu Freeze
+        if frozen || freezing.map_or(false, |f| !f.timer.finished()) { continue; }
         let grid = &sides.get(side).grid; // kazdy creep chodi bludistem sve lajny
         let path = &sides.get(side).path;
         // odhozeni dozadu (smerem na start): leti nahoru, dokud neurazi zadanou vzdalenost
@@ -666,6 +668,44 @@ pub fn setup_creep_assets(mut commands: Commands, mut meshes: ResMut<Assets<Mesh
 // === POSILANE JEDNOTKY (GDD 4.4, panel S) ===
 
 // muze strana poslat jednotku? (limity 12 za vlnu a 2 Mini-Bossove za vlnu; v testu bez limitu)
+// === LOADING: 99% - FREEZE ===
+// Normalni creep se zmrazi natrvalo (do konce kola), boss postupne kratsi dobu a pak se uz nezmrazi:
+// 5 s -> 3 s -> 1,5 s -> 0,6 s -> imunita.
+const BOSS_FREEZE_SECS: [f32; 4] = [5.0, 3.0, 1.5, 0.6];
+
+pub fn freeze_system(
+    mut commands: Commands,
+    time: Res<Time>,
+    paused: Res<WavePaused>,
+    requests: Query<(Entity, &Creep, Option<&crate::components::FreezeResist>, Has<crate::components::Frozen>, Has<crate::components::Freeze>, Has<crate::components::FreezeImmune>), Added<crate::components::FreezeRequest>>,
+    mut freezing: Query<(Entity, &mut crate::components::Freeze)>,
+) {
+    if paused.0 { return; }
+    // docasne mrazeni bossu odtika a po vyprseni se sundá
+    for (e, mut f) in freezing.iter_mut() {
+        f.timer.tick(time.delta());
+        if f.timer.finished() { commands.entity(e).remove::<crate::components::Freeze>(); }
+    }
+    for (e, creep, resist, frozen, is_freezing, immune) in requests.iter() {
+        commands.entity(e).remove::<crate::components::FreezeRequest>();
+        if frozen || is_freezing || immune { continue; } // uz je oznaceny
+        if creep.is_boss {
+            // boss: 5 s -> 3 s -> 1,5 s -> 0,6 s -> imunita
+            let n = resist.map_or(0, |r| r.hits);
+            if let Some(&secs) = BOSS_FREEZE_SECS.get(n as usize) {
+                commands.entity(e).insert((
+                    crate::components::Freeze { timer: Timer::from_seconds(secs, TimerMode::Once) },
+                    crate::components::FreezeResist { hits: n + 1 },
+                ));
+            } else {
+                commands.entity(e).insert(crate::components::FreezeImmune);
+            }
+        } else {
+            commands.entity(e).insert(crate::components::Frozen);
+        }
+    }
+}
+
 pub fn can_send(stats: &MatchStats, side: Side, kind: u8) -> bool {
     stats.sends[side.idx()] < gdd::MAX_SENDS_PER_WAVE
         && (!send_def(kind).mini_boss || stats.mini_bosses[side.idx()] < gdd::MAX_MINI_BOSSES_PER_WAVE)
@@ -686,7 +726,7 @@ pub fn send_unit(commands: &mut Commands, assets: &CreepAssets, meshes: &mut Ass
 }
 
 // klepnuti na jednotku v panelu S: odesle se az PO PUSTENI prstu (a jen kdyz se prst netahl = neposouval panel)
-const TAP_MOVE_MAX: f32 = 8.0; // vic pixelu pohybu prstu nez tohle = tah (posouvani), ne klepnuti
+const TAP_MOVE_MAX: f32 = 24.0; // vic pixelu pohybu prstu nez tohle = tah (posouvani), ne klepnuti (prst na skle sebou skube)
 pub fn send_unit_system(
     mut commands: Commands,
     q_items: Query<(&Interaction, &SendPanelItem), Changed<Interaction>>,
@@ -703,7 +743,19 @@ pub fn send_unit_system(
     mut materials: ResMut<Assets<ColorMaterial>>,
     asset_server: Res<AssetServer>,
     mode: Res<GameMode>,
+    // hlaska hraci (ParamSet drzi pocet systemovych parametru pod limitem Bevy)
+    mut msg: ParamSet<(Query<(&mut GuardianMsg, &mut Visibility)>, Query<&mut Text, With<GuardianMsgText>>)>,
 ) {
+    macro_rules! show {
+        ($text:expr) => {{
+            let text: String = $text;
+            for mut t in msg.p1().iter_mut() { t.0 = text.clone(); }
+            for (mut m, mut vis) in msg.p0().iter_mut() {
+                m.timer = Timer::from_seconds(4.0, TimerMode::Once);
+                *vis = Visibility::Visible;
+            }
+        }};
+    }
     for t in touches.iter() { *moved += t.delta().length(); }
     for (interaction, item) in q_items.iter() {
         let kind = send_item_tap(*interaction, item.0, &mut pressed, &mut moved);
@@ -713,14 +765,26 @@ pub fn send_unit_system(
         if mode.is_test() {
             let mut st = MatchStats::default();
             send_unit(&mut commands, &assets, &mut meshes, &mut materials, &asset_server, &mut sides, &mut st, Side::Player, Side::Player, kind, wave.0);
+            show!(format!("Odeslano: {}", send_def(kind).name));
             continue;
         }
-        if round.phase != RoundPhase::Running { println!("Posilat jde jen behem kola"); continue; }
+        // duvod, proc to nejde, se hraci ukaze primo ve hre (log na telefonu nevidi)
+        if round.phase != RoundPhase::Running {
+            show!("Posilat jednotky jde jen behem kola".to_string());
+            continue;
+        }
         let def = send_def(kind);
-        if sides.get(Side::Player).gold < def.cost { println!("Malo gold na {}: potreba {}", def.name, def.cost); continue; }
-        if !can_send(&stats, Side::Player, kind) { println!("Limit posilani v teto vlne (max {}, Mini-Boss max {})", gdd::MAX_SENDS_PER_WAVE, gdd::MAX_MINI_BOSSES_PER_WAVE); continue; }
+        let gold = sides.get(Side::Player).gold;
+        if gold < def.cost {
+            show!(format!("Malo goldu na {}: potreba {}G, mas {}G", def.name, def.cost, gold));
+            continue;
+        }
+        if !can_send(&stats, Side::Player, kind) {
+            show!(format!("Limit posilani v teto vlne (max {} za vlnu, mini-bossu {})", gdd::MAX_SENDS_PER_WAVE, gdd::MAX_MINI_BOSSES_PER_WAVE));
+            continue;
+        }
         send_unit(&mut commands, &assets, &mut meshes, &mut materials, &asset_server, &mut sides, &mut stats, Side::Player, Side::Bot, kind, wave.0);
-        println!("Odeslana jednotka {} za {}G, income {:.0} / tick", def.name, def.cost, sides.get(Side::Player).income.amount);
+        show!(format!("Odeslano: {} za {}G (+{} income)", def.name, def.cost, def.income));
     }
 }
 
@@ -732,7 +796,8 @@ fn send_item_tap(interaction: Interaction, item: u8, pressed: &mut Option<u8>, m
     }
     if *pressed != Some(item) { return None; }
     *pressed = None;
-    if interaction == Interaction::Hovered && *moved <= TAP_MOVE_MAX { Some(item) } else { None }
+    // pusteni nad polickem (Hovered) i tesne vedle (None) je porad klepnuti; tah = posouvani panelu
+    if interaction != Interaction::Pressed && *moved <= TAP_MOVE_MAX { Some(item) } else { None }
 }
 
 // === ZELENE KOLECKO KOLEM LECENEHO CREEPA (pool, zadny spawn/despawn za behu) ===
@@ -1532,16 +1597,17 @@ mod tests {
     }
 
     #[test]
-    fn canceled_send_touch_does_not_activate_the_item() {
+    fn release_just_outside_the_item_still_sends_when_finger_did_not_drag() {
         let mut pressed = None;
         let mut moved = 0.0;
         assert_eq!(
             send_item_tap(Interaction::Pressed, 4, &mut pressed, &mut moved),
             None
         );
+        // prst se pri pusteni posunul tesne mimo policko, ale nebyl to tah = porad klepnuti
         assert_eq!(
             send_item_tap(Interaction::None, 4, &mut pressed, &mut moved),
-            None
+            Some(4)
         );
         assert_eq!(pressed, None);
     }

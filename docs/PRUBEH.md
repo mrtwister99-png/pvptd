@@ -157,3 +157,12 @@
 - Horni lista HUD byla na vysku 44 px, ale na uzke obrazovce telefonu se ctyri texty nevesly do jednoho radku: zalamovaly se pres sebe a pres radek s kolem (na fotce "Zivoty: 15 | Bot: (1050HP) BOSS License Audit" pres sebe). Lista ma 60 px a dva radky (gold + diamanty / zivoty + vlna), texty jsou 12 px, pod ni posunute ostatni prvky (odpocet 66, SOUPER 68, income 114, cheat 154).
 - Text vlny je kratsi: `Vlna: 20/30 1050HP BOSS` (jmeno bosse se do listy neveslo a pretekalo pres ostatni udaje); sudden death je ` SD`.
 - Overeno: `cargo check` bez chyb a warningu, `cargo test` 55 testu, shadery vezi prochazi naga. Vzhled listy na telefonu jsem nevidel.
+
+### 2026-12-05 - Loading: 99% mrazí natrvalo, nabídka věží se zámkem, popisky a posílání jednotek
+
+- Loading: 99% uz nezpomaluje (slow 0): kazda strela oznacuje nejblizsiho jeste neoznaceneho creepa a ten zustane zmrzly do konce kola (`Frozen`). Vez si pri dalsim vystrelu vezme dalsiho nejblizsiho neoznaceneho - plosny zasah zustava jen jako damage.
+- Bossove se mrazi postupne kratsi dobu: 5 s -> 3 s -> 1,5 s -> 0,6 s, pak dostanou `FreezeImmune` a uz se nezmrazi. Resi `freeze_system` (strela jen prida `FreezeRequest`), pohyb stoji v `move_creeps_maze`.
+- Nabídka věží ve hře: k balíčku jsou vidět i vsechny specialni veze, ale zamcene (tmave) - kdyz nejsou v balíčku nebo chybi diamant; kliknuti napise duvod do hlasky. Panel ma 5 sloupcu, aby se vesel na telefon.
+- Popisky: kliknuti na vez v nabidce hned ukaze panel s nazvem, cenou (gold + diamant), poskozenim, dosahem, specialni schopnosti a typem - jeste pred postavenim; panel se posune nad nabídku, aby se neprekryvaly.
+- Posilani jednotek: na telefonu pri pusteni prstu Bevy nikdy neda `Hovered` (dotyk uz neni aktivni), takze stara podminka nikdy neprosla. Klepnuti se ted vyhodnoti i pri `Interaction::None`, pokud se prst neposunul o vic nez 24 px. Duvod, proc to nejde (mimo kolo, malo goldu, limit vlny), se ukaze jako hlaska ve hre misto `println!`.
+- Overeno: `cargo check` bez chyb a warningu, `cargo test` 55 testu. Ve hre ani na telefonu jsem to nevidel.

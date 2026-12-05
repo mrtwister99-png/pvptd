@@ -74,7 +74,7 @@ pub fn tower_shoot(
     mut bullet_pool: ResMut<crate::resources::BulletPool>,
     mut tex_cache: Local<HashMap<&'static str, Handle<Image>>>, // textury strel nacist jen jednou
     mut towers: Query<(&Transform, &mut Tower, Option<&crate::components::TowerSlow>, Option<&crate::components::TowerMods>), (With<Tower>, Without<Creep>)>,
-    creeps: Query<(&Transform, Has<Air>), (With<Creep>, Without<Tower>)>,
+    creeps: Query<(&Transform, Has<Air>, Has<crate::components::Frozen>, Has<crate::components::Freeze>, Has<crate::components::FreezeImmune>), (With<Creep>, Without<Tower>)>,
     mut flying: Query<(&Transform, &mut Bullet), (Without<Tower>, Without<Creep>)>,
     mut fx: ResMut<crate::fx::FxAssets>,
     mut glow_mats: ResMut<Assets<crate::fx::GlowMaterial>>,
@@ -94,8 +94,10 @@ pub fn tower_shoot(
         let range = tower.range * mods.map_or(1.0, |m| m.range_mul); // aura creepu muze zkratit dosah
         let mut random_pick: Option<Vec2> = None; // nahodny cil v dosahu (aura Infernal)
         let mut in_range = 0u32;
-        for (c_tf, is_air) in creeps.iter() {
+        for (c_tf, is_air, frozen, freezing, immune) in creeps.iter() {
             if is_air && !can_air { continue; } // zemni vez nema na letajici cil
+            // Loading: 99%: uz oznaceny (zmrzly) creep se preskoci, vez si vezme dalsiho nejblizsiho neoznaceneho
+            if tower.kind == crate::special::MRAZAK && (frozen || freezing || immune) { continue; }
             let d = t_pos.distance(c_tf.translation.truncate());
             if d < range {
                 in_range += 1;
@@ -320,19 +322,9 @@ pub fn bullet_hit(
                     add_frame_dmg(&mut frame_dmg, c_ent, c_pos, dmg, Color::srgb(1.0, 0.4, 0.1));
                 }
             }
-            // Loading: 99% - plosny mraz: zmrazi az tolik cilu, kolik je rank (R1 = 1, kazdy dalsi +1)
-            if bullet.kind == MRAZAK && bullet.level > 0 {
-                let mut frozen: Vec<(f32, Entity)> = near.iter()
-                    .filter(|(e, _)| bullet.hits_air || !air.contains(*e))
-                    .filter(|(e, _)| !resist_of(&creep_defs, *e).map_or(false, |r| r.stun_immune))
-                    .map(|(e, p)| (p.distance_squared(hit_pos), *e))
-                    .collect();
-                frozen.sort_by(|a, b| a.0.total_cmp(&b.0)); // nejblizsi k zasahu prvni
-                for (_, e) in frozen.into_iter().take(bullet.level as usize) {
-                    if let Some(mut ec) = commands.get_entity(e) {
-                        ec.try_insert(crate::components::StunDebuff { timer: Timer::from_seconds(1.2, TimerMode::Once) });
-                    }
-                }
+            // Loading: 99% - mraz jen oznacuje cil (zadne zpomaleni): freeze resi freeze_system
+            if bullet.kind == MRAZAK {
+                commands.entity(hit_ent).try_insert(crate::components::FreezeRequest);
             }
         } else if let Ok((mut hp, mut max_hp, mut creep, cursed)) = creeps.get_mut(hit_ent) {
             let (reduction_flag, reduction) = match bullet.kind {

@@ -41,14 +41,7 @@ pub fn describe(kind: u8, rank: u32) -> String {
         KAKTUS => if rank >= 7 { "Curses for +10% damage from tower hits; R7 bleed deals 10 DPS".into() } else { "Curses for +10% damage from tower hits; applies bleed".into() },
         TOUSTOVAC => if rank >= 7 { "Burns for 8 DPS over 3s; R7 adds a death explosion".into() } else { "Burns for 8 DPS over 3s".into() },
         MUCHOMURKA => "Fast but short range; poison stacks, at 5 stacks the target moves randomly up to 2 tiles; +10% attack speed per other Glitch Injector in range (2+ also +10% range)".into(),
-        MRAZAK => {
-            let targets = rank.clamp(1, 7);
-            if targets == 1 {
-                "Area attack: slows by 25% and freezes 1 target for 1.2s (upgrades freeze one more target each rank)".into()
-            } else {
-                format!("Area attack: slows by 25% and freezes up to {} targets for 1.2s", targets)
-            }
-        }
+        MRAZAK => "Area attack: freezes the nearest unfrozen creep for the rest of the round, every shot picks the next one. Bosses freeze 5s, then 3s, 1.5s, 0.6s and then break free.".into(),
         TESLA => if rank >= 7 {
             "Chains to 5 targets; R7: 15% chance to stun for 0.5s".into()
         } else {
@@ -132,10 +125,9 @@ mod tests {
 
     #[test]
     fn descriptions_only_advertise_supported_rank_seven_effects() {
-        assert!(describe(MRAZAK, 1).contains("freezes 1 target"));
+        assert!(describe(MRAZAK, 1).contains("freezes the nearest unfrozen creep"));
         assert!(!describe(MRAZAK, 1).contains("aura"));
-        let frost_rank_seven = describe(MRAZAK, 7);
-        assert!(frost_rank_seven.contains("freezes up to 7 targets"));
+        assert!(describe(MRAZAK, 7).contains("Bosses freeze 5s"));
 
         assert!(!describe(KAKTUS, 6).contains("10 DPS"));
         assert!(describe(KAKTUS, 7).contains("10 DPS"));

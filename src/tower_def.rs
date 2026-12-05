@@ -88,8 +88,8 @@ fn base_tower_def(kind: u8) -> TowerDef {
         6 => make("CPU Without Thermal Paste", 80, 12.0, 1.10, 1.75, 0.0, 0.0, 8.0, 3.0, 0, C::srgb(1.0, 0.35, 0.1)),
         // rychla, ale jen na kratkou vzdalenost; +10 % attack speed za kazdy dalsi Glitch Injector v dosahu (2+ = i +10 % dosahu)
         7 => make("Glitch Injector", 60, 5.0, 0.30, 1.20, 0.0, 0.0, 2.0, 4.0, 0, C::srgb(0.1, 0.85, 0.95)),
-        // plosny mraz: splash + zmrazi az `rank` cilu (R1 = 1, R7 = 7)
-        8 => make("Loading: 99%", 80, 8.0, 0.95, 2.00, 0.85, 0.25, 0.0, 0.0, 0, C::srgb(0.3, 0.7, 1.0)),
+        // plosny mraz: splash + trvale zmrazi cil (zadne zpomaleni); kazda dalsi strela si vezme dalsiho neoznaceneho
+        8 => make("Loading: 99%", 80, 8.0, 0.95, 2.00, 0.85, 0.0, 0.0, 0.0, 0, C::srgb(0.3, 0.7, 1.0)),
         9 => make("Chain Mail", 80, 13.0, 1.00, 2.00, 0.0, 0.0, 0.0, 0.0, 2, C::srgb(0.95, 0.85, 0.2)),
         10 => make("Aimbot.exe", 100, 42.0, 1.80, 3.25, 0.0, 0.0, 0.0, 0.0, 0, C::srgb(0.4, 0.5, 0.95)),
         11 => make("ZIP Bomb", 100, 38.0, 2.00, 2.50, 0.65, 0.0, 0.0, 0.0, 0, C::srgb(0.55, 0.4, 0.25)),

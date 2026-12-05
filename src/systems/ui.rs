@@ -191,6 +191,7 @@ pub fn pause_menu_system(
 pub fn tower_info_system(
     selected: Res<crate::resources::SelectedCell>,
     panels: Res<crate::resources::PanelsOpen>,
+    held: Res<crate::resources::HeldBuilding>,
     towers: Query<(&crate::components::Tower, Option<&crate::components::TowerMods>)>,
     round: Res<RoundState>,
     mut q_panel: Query<&mut Node, With<crate::components::TowerInfoPanel>>,
@@ -200,8 +201,31 @@ pub fn tower_info_system(
     let selected_tower = selected.0.map_or(false, |(r, c)| {
         towers.iter().any(|(t, _)| t.side == Side::Player && t.row == r && t.col == c)
     });
-    let show = selected_tower && !panels.send;
-    for mut n in q_panel.iter_mut() { let d = if show { Display::Flex } else { Display::None }; if n.display != d { n.display = d; } }
+    // popisek veze se ukaze uz pri kliknuti na nabidku (drzena vez), jeste pred postavenim
+    let held_kind = held.0.filter(|_| !selected_tower);
+    let show = (selected_tower || held_kind.is_some()) && !panels.send;
+    for mut n in q_panel.iter_mut() {
+        let d = if show { Display::Flex } else { Display::None };
+        if n.display != d { n.display = d; }
+        // pri drzene vezi sedi popisek nad nabidkou, aby se s ni neprekryval
+        let bottom = if held_kind.is_some() { Val::Px(250.0 + crate::constants::SAFE_BOTTOM) } else { Val::Px(96.0 + crate::constants::SAFE_BOTTOM) };
+        if n.bottom != bottom { n.bottom = bottom; }
+    }
+    if !selected_tower {
+        let Some(kind) = held_kind else { return; };
+        let def = crate::tower_def::get_tower_def(kind, 1);
+        let mut lines = vec![format!("{} - klikni na policko", def.name.to_uppercase())];
+        lines.push(format!("Cena: {}G{}", def.gold, if crate::systems::tower_build::tower_diamond_cost(kind) > 0 { format!(" + {} diamant", crate::systems::tower_build::tower_diamond_cost(kind)) } else { String::new() }));
+        if crate::special::shoots(kind) { lines.push(format!("Poskozeni: {:.0}   Utoku: {:.2}/s", def.dmg_min, 1.0 / def.interval.max(0.1))); }
+        if def.range > 0.0 { lines.push(format!("Dosah: {:.0}", def.range)); }
+        let special = crate::special::describe(kind, 1);
+        if !special.is_empty() { lines.push(special); }
+        lines.push(format!("Typ: {:?}", crate::wave_def::tower_dmg_type(kind)));
+        lines.push("Esc = zrusit vyber".to_string());
+        let s = lines.join("\n");
+        for mut t in q_text.iter_mut() { if t.0 != s { t.0 = s.clone(); } }
+        return;
+    }
     let Some((r, c)) = selected.0 else { return; };
     let s = match towers.iter().find(|(t, _)| t.side == Side::Player && t.row == r && t.col == c) {
         Some((t, mods)) => {

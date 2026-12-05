@@ -355,11 +355,31 @@ pub fn build_choice_input_system(
     view: Res<ViewSide>,
     over: Res<MatchOver>,
     choices: Query<(&Interaction, &BuildTowerButton), Changed<Interaction>>,
+    mut msg: Query<(&mut crate::components::GuardianMsg, &mut Visibility)>,
+    mut msg_text: Query<&mut Text, With<crate::components::GuardianMsgText>>,
 ) {
     if view.0 != Side::Player || over.0.is_some() { return; }
     for (interaction, choice) in &choices {
-        if *interaction == Interaction::Pressed {
-            held.0 = selected_build_kind(&sides.get(Side::Player).deck, Some(choice.0));
+        if *interaction != Interaction::Pressed { continue; }
+        let st = sides.get(Side::Player);
+        let kind = choice.0;
+        // zamcene veze: neni v balicku, nebo specialni bez diamantu - hrac vidi proc
+        let reason = if !st.deck.contains(&kind) {
+            Some("Tato vez neni v tvem balicku".to_string())
+        } else if st.diamonds < tower_diamond_cost(kind) {
+            Some(format!("{} potrebuje diamant (mas {})", get_tower_def(kind, 1).name, st.diamonds))
+        } else if st.gold < tower_build_cost(kind) {
+            Some(format!("{} stoji {}G (mas {}G)", get_tower_def(kind, 1).name, tower_build_cost(kind), st.gold))
+        } else {
+            None
+        };
+        held.0 = selected_build_kind(&st.deck, Some(kind));
+        if let Some(text) = reason {
+            for mut t in msg_text.iter_mut() { t.0 = text.clone(); }
+            for (mut m, mut vis) in msg.iter_mut() {
+                m.timer = Timer::from_seconds(3.0, TimerMode::Once);
+                *vis = Visibility::Visible;
+            }
         }
     }
 }
@@ -384,13 +404,16 @@ pub fn build_choice_display_system(
     // na co mam gold (a diamant u Special), to sviti barvou veze; na co nemam, je tmave
     let st = sides.get(Side::Player);
     for (choice, mut color) in &mut choices {
+        let in_deck = st.deck.contains(&choice.0);
         let affordable = st.gold >= tower_build_cost(choice.0) && st.diamonds >= tower_diamond_cost(choice.0);
         color.0 = if held.0 == Some(choice.0) {
             Color::srgb(0.55, 0.43, 0.12)
+        } else if !in_deck {
+            Color::srgb(0.10, 0.10, 0.12) // zamceno: neni v balicku
         } else if affordable {
             get_tower_def(choice.0, 1).color
         } else {
-            Color::srgb(0.18, 0.18, 0.2)
+            Color::srgb(0.18, 0.18, 0.2) // nema gold / diamant
         };
     }
 }

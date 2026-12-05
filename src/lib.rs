@@ -91,7 +91,7 @@ pub fn main() {
             send_panel_scroll_system,
             ignite_visual_system,
         ).run_if(in_state(AppState::Playing)))
-        .add_systems(Update, (build_choice_input_system, build_choice_display_system).run_if(in_state(AppState::Playing)))
+        .add_systems(Update, (freeze_system, build_choice_input_system, build_choice_display_system).run_if(in_state(AppState::Playing)))
         .add_systems(Update, (
             tower_shoot,
             glitch_synergy_system,
@@ -678,9 +678,14 @@ fn setup(
         p.spawn((Text::new(""), TextFont { font_size: 11.0, ..default() }, TextColor(Color::WHITE), TowerInfoText));
     });
 
-    // nabidka vezi k postaveni; v TEST rezimu vsech 25 vezi ve vic radcich
-    let per_row = if test { 9 } else { player_deck.len().max(1) };
-    let panel_w = per_row as f32 * 48.0 + (per_row as f32 - 1.0) * 6.0 + 12.0;
+    // nabidka vezi k postaveni; v TEST rezimu vsech 25 vezi ve vic radcich.
+    // V normalni hre je videt cely balicek a pod nim vsechny specialni veze (zamcene, dokud na ne neni diamant).
+    let mut panel_kinds: Vec<u8> = player_deck.clone();
+    for (kind, _) in constants::ALL_TOWERS.iter() {
+        if constants::is_special_tower(*kind) && !panel_kinds.contains(kind) { panel_kinds.push(*kind); }
+    }
+    let per_row = if test { 9 } else { 5 };
+    let panel_w = per_row as f32 * 44.0 + (per_row as f32 - 1.0) * 6.0 + 12.0;
     commands.spawn((
         Node {
             position_type: PositionType::Absolute,
@@ -700,15 +705,16 @@ fn setup(
         GlobalZIndex(20),
         BuildTowerPanel,
     )).with_children(|panel| {
-        for &kind in &player_deck {
+        for &kind in &panel_kinds {
             let def = tower_def::get_tower_def(kind, 1);
+            let in_deck = player_deck.contains(&kind);
             panel.spawn((
                 Button,
-                Node { width: Val::Px(48.0), height: Val::Px(42.0), justify_content: JustifyContent::Center, align_items: AlignItems::Center, ..default() },
-                BackgroundColor(def.color),
+                Node { width: Val::Px(44.0), height: Val::Px(40.0), justify_content: JustifyContent::Center, align_items: AlignItems::Center, ..default() },
+                BackgroundColor(if in_deck { def.color } else { Color::srgb(0.14, 0.14, 0.16) }),
                 BuildTowerButton(kind),
             )).with_children(|button| {
-                button.spawn((Text::new(constants::tower_tag(kind)), TextFont { font_size: 11.0, ..default() }, TextColor(Color::WHITE)));
+                button.spawn((Text::new(constants::tower_tag(kind)), TextFont { font_size: 10.0, ..default() }, TextColor(Color::WHITE)));
             });
         }
     });
