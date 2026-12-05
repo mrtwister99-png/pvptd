@@ -64,7 +64,7 @@ time_material!(AimbotBulletMaterial, "shaders/aimbot_bullet.wgsl");
 
 // kazda shaderova vez ma vlastni material (uhel mireni se u kazde veze lisi) -
 // vytvari se ve shader_tower_visual_system a uklada do komponenty TurretGfx
-#[derive(Component)]
+#[derive(Component, Clone)]
 pub enum TurretGfx {
     Glitch(Handle<GlitchTurretMaterial>),
     Cooked(Handle<CookedTurretMaterial>),
@@ -77,20 +77,19 @@ pub enum TurretGfx {
 #[derive(Component, Default)]
 pub struct TurretAim { pub angle: f32 }
 
-// sdilene materialy (cas se do nich pise kazdy snimek) a ctverec pro mesh
+// ktera vez vlastni ktery material - po odstraneni veze (prodej, upgrade, konec zapasu) se material uvolni
+#[derive(Resource, Default)]
+pub struct TurretMats { pub map: std::collections::HashMap<Entity, TurretGfx> }
+
+// sdilene materialy strel (cas se do nich pise kazdy snimek) a ctverec pro mesh
 #[derive(Resource, Default)]
 pub struct ShaderMats {
     pub quad: Handle<Mesh>,
-    pub glitch_turret: Handle<GlitchTurretMaterial>,
     pub glitch_bullet: Handle<GlitchBulletMaterial>,
     pub frost_bullet: Handle<FrostBulletMaterial>,
-    pub cooked_turret: Handle<CookedTurretMaterial>,
     pub cooked_bullet: Handle<CookedBulletMaterial>,
-    pub ctrlz_turret: Handle<CtrlZTurretMaterial>,
     pub ctrlz_bullet: Handle<CtrlZBulletMaterial>,
-    pub aimbot_turret: Handle<AimbotTurretMaterial>,
     pub aimbot_bullet: Handle<AimbotBulletMaterial>,
-    pub loading_turret: Handle<LoadingTurretMaterial>,
 }
 
 // vez, ktera se kresli shaderem (None = barevny ctverecek / ikona)
@@ -132,32 +131,48 @@ fn clear_turret_visual(commands: &mut Commands, e: Entity) {
         MeshMaterial2d<CookedTurretMaterial>,
         MeshMaterial2d<CtrlZTurretMaterial>,
         MeshMaterial2d<AimbotTurretMaterial>,
+        MeshMaterial2d<LoadingTurretMaterial>,
     )>();
 }
 
 fn shader_time_system(
     time: Res<Time>,
     mats: Res<ShaderMats>,
-    mut glitch_turrets: ResMut<Assets<GlitchTurretMaterial>>,
     mut glitch_bullets: ResMut<Assets<GlitchBulletMaterial>>,
     mut frost_bullets: ResMut<Assets<FrostBulletMaterial>>,
-    mut cooked_turrets: ResMut<Assets<CookedTurretMaterial>>,
     mut cooked_bullets: ResMut<Assets<CookedBulletMaterial>>,
-    mut ctrlz_turrets: ResMut<Assets<CtrlZTurretMaterial>>,
     mut ctrlz_bullets: ResMut<Assets<CtrlZBulletMaterial>>,
-    mut aimbot_turrets: ResMut<Assets<AimbotTurretMaterial>>,
     mut aimbot_bullets: ResMut<Assets<AimbotBulletMaterial>>,
 ) {
     let t = Vec4::new(time.elapsed_secs(), 0.0, 0.0, 0.0);
-    if let Some(m) = glitch_turrets.get_mut(&mats.glitch_turret) { m.time.t = t; }
     if let Some(m) = glitch_bullets.get_mut(&mats.glitch_bullet) { m.time.t = t; }
     if let Some(m) = frost_bullets.get_mut(&mats.frost_bullet) { m.time.t = t; }
-    if let Some(m) = cooked_turrets.get_mut(&mats.cooked_turret) { m.time.t = t; }
     if let Some(m) = cooked_bullets.get_mut(&mats.cooked_bullet) { m.time.t = t; }
-    if let Some(m) = ctrlz_turrets.get_mut(&mats.ctrlz_turret) { m.time.t = t; }
     if let Some(m) = ctrlz_bullets.get_mut(&mats.ctrlz_bullet) { m.time.t = t; }
-    if let Some(m) = aimbot_turrets.get_mut(&mats.aimbot_turret) { m.time.t = t; }
     if let Some(m) = aimbot_bullets.get_mut(&mats.aimbot_bullet) { m.time.t = t; }
+}
+
+// material veze se uvolni, jakmile entita veze zmizi (prodej, upgrade = respawn, konec zapasu),
+// aby po opakovanych upracích nic nelezelo v Assets
+fn free_turret_mats_system(
+    mut removed: RemovedComponents<TurretGfx>,
+    mut owned: ResMut<TurretMats>,
+    mut glitch_turrets: ResMut<Assets<GlitchTurretMaterial>>,
+    mut cooked_turrets: ResMut<Assets<CookedTurretMaterial>>,
+    mut ctrlz_turrets: ResMut<Assets<CtrlZTurretMaterial>>,
+    mut aimbot_turrets: ResMut<Assets<AimbotTurretMaterial>>,
+    mut loading_turrets: ResMut<Assets<LoadingTurretMaterial>>,
+) {
+    for e in removed.read() {
+        match owned.map.remove(&e) {
+            Some(TurretGfx::Glitch(h)) => { glitch_turrets.remove(&h); }
+            Some(TurretGfx::Cooked(h)) => { cooked_turrets.remove(&h); }
+            Some(TurretGfx::CtrlZ(h)) => { ctrlz_turrets.remove(&h); }
+            Some(TurretGfx::Aimbot(h)) => { aimbot_turrets.remove(&h); }
+            Some(TurretGfx::Loading(h)) => { loading_turrets.remove(&h); }
+            None => {}
+        }
+    }
 }
 
 // nova vez s shaderem dostane misto barevneho ctverecku Mesh2d s materialem;
@@ -170,6 +185,7 @@ fn shader_tower_visual_system(
     mut ctrlz_turrets: ResMut<Assets<CtrlZTurretMaterial>>,
     mut aimbot_turrets: ResMut<Assets<AimbotTurretMaterial>>,
     mut loading_turrets: ResMut<Assets<LoadingTurretMaterial>>,
+    mut owned: ResMut<TurretMats>,
     mut q: Query<(Entity, &crate::components::Tower, &mut Transform), Added<crate::components::Tower>>,
 ) {
     if q.is_empty() { return; }
@@ -183,22 +199,27 @@ fn shader_tower_visual_system(
         match tower.kind {
             crate::constants::GLITCH_INJECTOR => {
                 let h = glitch_turrets.add(GlitchTurretMaterial { time: t });
+                owned.map.insert(e, TurretGfx::Glitch(h.clone()));
                 commands.entity(e).insert((MeshMaterial2d(h.clone()), TurretGfx::Glitch(h)));
             }
             crate::special::NERFKA => {
                 let h = cooked_turrets.add(CookedTurretMaterial { time: t });
+                owned.map.insert(e, TurretGfx::Cooked(h.clone()));
                 commands.entity(e).insert((MeshMaterial2d(h.clone()), TurretGfx::Cooked(h)));
             }
             crate::special::PEPA => {
                 let h = ctrlz_turrets.add(CtrlZTurretMaterial { time: t });
+                owned.map.insert(e, TurretGfx::CtrlZ(h.clone()));
                 commands.entity(e).insert((MeshMaterial2d(h.clone()), TurretGfx::CtrlZ(h)));
             }
             crate::special::MRAZAK => {
                 let h = loading_turrets.add(LoadingTurretMaterial { time: t });
+                owned.map.insert(e, TurretGfx::Loading(h.clone()));
                 commands.entity(e).insert((MeshMaterial2d(h.clone()), TurretGfx::Loading(h)));
             }
             _ => {
                 let h = aimbot_turrets.add(AimbotTurretMaterial { time: t });
+                owned.map.insert(e, TurretGfx::Aimbot(h.clone()));
                 commands.entity(e).insert((MeshMaterial2d(h.clone()), TurretGfx::Aimbot(h)));
             }
         }
@@ -269,7 +290,9 @@ impl Plugin for FxPlugin {
             Material2dPlugin::<LoadingTurretMaterial>::default(),
         ))
         .add_plugins(StatusFxPlugin)
-        .add_systems(Update, (shader_time_system, shader_tower_visual_system, turret_aim_system).run_if(resource_exists::<ShaderMats>));
+        .init_resource::<TurretMats>()
+        .add_systems(Update, (shader_time_system, shader_tower_visual_system, turret_aim_system).run_if(resource_exists::<ShaderMats>))
+        .add_systems(Update, free_turret_mats_system);
     }
 }
 
@@ -297,31 +320,21 @@ pub fn setup_fx(
     mut commands: Commands,
     mut meshes: ResMut<Assets<Mesh>>,
     mut waves: ResMut<Assets<ShockwaveMaterial>>,
-    mut glitch_turrets: ResMut<Assets<GlitchTurretMaterial>>,
     mut glitch_bullets: ResMut<Assets<GlitchBulletMaterial>>,
     mut frost_bullets: ResMut<Assets<FrostBulletMaterial>>,
-    mut cooked_turrets: ResMut<Assets<CookedTurretMaterial>>,
     mut cooked_bullets: ResMut<Assets<CookedBulletMaterial>>,
-    mut ctrlz_turrets: ResMut<Assets<CtrlZTurretMaterial>>,
     mut ctrlz_bullets: ResMut<Assets<CtrlZBulletMaterial>>,
-    mut aimbot_turrets: ResMut<Assets<AimbotTurretMaterial>>,
     mut aimbot_bullets: ResMut<Assets<AimbotBulletMaterial>>,
-    mut loading_turrets: ResMut<Assets<LoadingTurretMaterial>>,
 ) {
     let quad = meshes.add(Rectangle::new(1.0, 1.0));
     let t = TimeParams::default();
     commands.insert_resource(ShaderMats {
         quad: quad.clone(),
-        glitch_turret: glitch_turrets.add(GlitchTurretMaterial { time: t }),
         glitch_bullet: glitch_bullets.add(GlitchBulletMaterial { time: t }),
         frost_bullet: frost_bullets.add(FrostBulletMaterial { time: t }),
-        cooked_turret: cooked_turrets.add(CookedTurretMaterial { time: t }),
         cooked_bullet: cooked_bullets.add(CookedBulletMaterial { time: t }),
-        ctrlz_turret: ctrlz_turrets.add(CtrlZTurretMaterial { time: t }),
         ctrlz_bullet: ctrlz_bullets.add(CtrlZBulletMaterial { time: t }),
-        aimbot_turret: aimbot_turrets.add(AimbotTurretMaterial { time: t }),
         aimbot_bullet: aimbot_bullets.add(AimbotBulletMaterial { time: t }),
-        loading_turret: loading_turrets.add(LoadingTurretMaterial { time: t }),
     });
     let mut pool = ShockwavePool::default();
     for _ in 0..SHOCKWAVE_POOL_SIZE {

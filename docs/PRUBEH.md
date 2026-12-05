@@ -149,3 +149,11 @@
 - `Ctrl+Z` a `Aimbot.exe` mely stejny problem jako puvodne Cooked: kov zakladny, tela a hlavne byl temer cerny, takze vez vypadala jako tmavy ctverec. Barvy jsou zesvetlene (zakladna, telo, pisty, zbroj, hlaven, helma), silueta veze je tak citelna i na malem telefonu.
 - Shaderova mrizka je tim sjednocena: vsech 5 shaderovych vezi (Glitch Injector, Cooked, Loading: 99%, Ctrl+Z, Aimbot.exe) ma vlastni shader veze i strely, hlavy se otaceji za nejblizsim creepem.
 - Overeno: `cargo check` bez chyb, `cargo test` 55 testu, vsech 5 shaderu vezi proslo parsovanim i validaci v naga 23.1.0 (vcetne noveho `loading_turret.wgsl`). Vzhled ve hre ani na telefonu jsem nevidel.
+
+### 2026-12-05 - Uklid shaderovych materialu vezi a horni lista, ktera se vejde na telefon
+
+- Z `fx.rs` zmizely nepouzivane sdilene materialy vezi (`glitch_turret`, `cooked_turret`, `ctrlz_turret`, `aimbot_turret`, `loading_turret`): kazda shaderova vez ma od minule zmeny vlastni material, takze `ShaderMats` drzi uz jen ctverec a sdilene materialy strel.
+- Novy `TurretMats` (mapa entita -> material) a `free_turret_mats_system` uvolni material veze, jakmile entita zmizi (`RemovedComponents<TurretGfx>`) - prodej, upgrade (ten vezi respawnuje) i konec zapasu. Opakovane upracování uz nenechava materialy lezet v `Assets`.
+- Horni lista HUD byla na vysku 44 px, ale na uzke obrazovce telefonu se ctyri texty nevesly do jednoho radku: zalamovaly se pres sebe a pres radek s kolem (na fotce "Zivoty: 15 | Bot: (1050HP) BOSS License Audit" pres sebe). Lista ma 60 px a dva radky (gold + diamanty / zivoty + vlna), texty jsou 12 px, pod ni posunute ostatni prvky (odpocet 66, SOUPER 68, income 114, cheat 154).
+- Text vlny je kratsi: `Vlna: 20/30 1050HP BOSS` (jmeno bosse se do listy neveslo a pretekalo pres ostatni udaje); sudden death je ` SD`.
+- Overeno: `cargo check` bez chyb a warningu, `cargo test` 55 testu, shadery vezi prochazi naga. Vzhled listy na telefonu jsem nevidel.

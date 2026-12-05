@@ -437,19 +437,24 @@ fn setup(
     commands.spawn((Mesh2d(ring_mesh), MeshMaterial2d(materials.add(ColorMaterial::from_color(Color::srgba(0.3, 1.0, 0.3, 0.8)))), Transform::from_xyz(0.0, 0.0, 3.1), Visibility::Hidden, RangeRingNext));
 
     // === TOP UI ===
-    commands.spawn((Node { width: Val::Percent(100.0), height: Val::Px(44.0), position_type: PositionType::Absolute, top: Val::Px(SAFE_TOP), left: Val::Px(0.0), flex_direction: FlexDirection::Row, column_gap: Val::Px(16.0), padding: UiRect::all(Val::Px(8.0)), align_items: AlignItems::Center, ..default() }, BackgroundColor(Color::srgba(0.1, 0.1, 0.12, 0.95)))).with_children(|p| {
-        // pocet goldu velky a zluty, at je porad videt, kolik G mam
-        p.spawn((Text::new("G: 150"), TextFont { font_size: 24.0, ..default() }, TextColor(Color::srgb(1.0, 0.85, 0.2)), GoldText));
-        p.spawn((Text::new("Diamonds: 0"), TextFont { font_size: 14.0, ..default() }, TextColor(Color::WHITE), DiamondText));
-        p.spawn((Text::new("Zivoty: 15 | Bot: 15"), TextFont { font_size: 14.0, ..default() }, TextColor(Color::WHITE), LivesText));
-        p.spawn((Text::new("Vlna: 0"), TextFont { font_size: 14.0, ..default() }, TextColor(Color::WHITE), WaveText));
-
+    // na uzke obrazovce telefonu se ctyri texty do jednoho radku nevejdou (text pretekal pres sebe i pres radek s kolem),
+    // proto jsou dve radky: nahore gold + diamanty, dole zivoty + vlna; vyska listy je na ne dimenzovana
+    commands.spawn((Node { width: Val::Percent(100.0), height: Val::Px(60.0), position_type: PositionType::Absolute, top: Val::Px(SAFE_TOP), left: Val::Px(0.0), flex_direction: FlexDirection::Column, row_gap: Val::Px(2.0), padding: UiRect::all(Val::Px(6.0)), align_items: AlignItems::Start, ..default() }, BackgroundColor(Color::srgba(0.1, 0.1, 0.12, 0.95)))).with_children(|p| {
+        p.spawn(Node { flex_direction: FlexDirection::Row, column_gap: Val::Px(12.0), align_items: AlignItems::Center, ..default() }).with_children(|row| {
+            // pocet goldu velky a zluty, at je porad videt, kolik G mam
+            row.spawn((Text::new("G: 150"), TextFont { font_size: 22.0, ..default() }, TextColor(Color::srgb(1.0, 0.85, 0.2)), GoldText));
+            row.spawn((Text::new("Diamonds: 0"), TextFont { font_size: 12.0, ..default() }, TextColor(Color::WHITE), DiamondText));
+        });
+        p.spawn(Node { flex_direction: FlexDirection::Row, column_gap: Val::Px(12.0), align_items: AlignItems::Center, ..default() }).with_children(|row| {
+            row.spawn((Text::new("Zivoty: 15 | Bot: 15"), TextFont { font_size: 12.0, ..default() }, TextColor(Color::WHITE), LivesText));
+            row.spawn((Text::new("Vlna: 0"), TextFont { font_size: 12.0, ..default() }, TextColor(Color::WHITE), WaveText));
+        });
     });
 
     // === LEFT TOP pod tim co uz tam je - odpocet + pause ===
     commands.spawn((Node {
         position_type: PositionType::Absolute,
-        top: Val::Px(50.0 + SAFE_TOP),
+        top: Val::Px(66.0 + SAFE_TOP),
         left: Val::Px(8.0),
         flex_direction: FlexDirection::Row,
         column_gap: Val::Px(10.0),
@@ -471,7 +476,7 @@ fn setup(
     // === vpravo nahore - prepnout pohled na lajnu soupere a zpet (nebo klavesa Tab); v testu souper neni ===
     if !test { commands.spawn((
         Button,
-        Node { position_type: PositionType::Absolute, top: Val::Px(52.0 + SAFE_TOP), right: Val::Px(8.0), width: Val::Px(64.0), height: Val::Px(64.0), justify_content: JustifyContent::Center, align_items: AlignItems::Center, ..default() },
+        Node { position_type: PositionType::Absolute, top: Val::Px(68.0 + SAFE_TOP), right: Val::Px(8.0), width: Val::Px(64.0), height: Val::Px(64.0), justify_content: JustifyContent::Center, align_items: AlignItems::Center, ..default() },
         BackgroundColor(Color::srgb(0.55, 0.2, 0.2)),
         SwitchViewButton,
     )).with_children(|p| {
@@ -481,7 +486,7 @@ fn setup(
     // === LEFT TOP pod odpoctem vlny - za kolik s prijde income (v zavorce celkovy income); v testu nema smysl ===
     if !test { commands.spawn((Node {
         position_type: PositionType::Absolute,
-        	top: Val::Px(98.0 + SAFE_TOP),
+        	top: Val::Px(114.0 + SAFE_TOP),
         left: Val::Px(8.0),
         padding: UiRect::all(Val::Px(6.0)),
         ..default()
@@ -491,7 +496,7 @@ fn setup(
 
     // === CHEAT (vlevo nahore pod income): kazde stisknuti prida +50 do income (gold za tik); jen pro testovani ===
     // v TEST rezimu je na jeho miste VLNA: posle dalsi automatickou vlnu na vlastni lajnu
-    let cheat_node = Node { position_type: PositionType::Absolute, left: Val::Px(8.0), top: Val::Px(if test { 98.0 + SAFE_TOP } else { 138.0 }), width: Val::Px(64.0), height: Val::Px(64.0), justify_content: JustifyContent::Center, align_items: AlignItems::Center, ..default() };
+    let cheat_node = Node { position_type: PositionType::Absolute, left: Val::Px(8.0), top: Val::Px(if test { 114.0 + SAFE_TOP } else { 154.0 }), width: Val::Px(64.0), height: Val::Px(64.0), justify_content: JustifyContent::Center, align_items: AlignItems::Center, ..default() };
     if test {
         commands.spawn((Button, cheat_node, BackgroundColor(Color::srgb(0.55, 0.25, 0.6)), TestWaveButton)).with_children(|p| {
             p.spawn((Text::new("VLNA\n+1"), TextFont { font_size: 12.0, ..default() }, TextColor(Color::WHITE), TextLayout::new_with_justify(JustifyText::Center)));

@@ -2,7 +2,7 @@
 use bevy::prelude::*;
 use crate::components::{GoldText, DiamondText, LivesText, WaveText, WaveTimerText, Side, GameOverRoot, GameOverMenuButton, PauseMenuRoot, PauseOptionsRoot, PauseConfirmRoot, PauseConfirmText, PauseMenuButton, PauseResumeButton, PauseConfirmYesButton, PauseConfirmNoButton};
 use crate::resources::{Sides, WaveCount, RoundState, RoundPhase, WavePaused, MatchOver, GameMode};
-use crate::wave_def::{wave_def, boss_def, is_boss_wave, LAST_WAVE};
+use crate::wave_def::{wave_def, is_boss_wave, LAST_WAVE};
 use crate::menu::{AppState, PendingPauseAction, PauseAction, PauseOutcome, resolve_pause_confirmation};
 
 // pravy horni ctverecek: vzdy zivoty soupere (bota) + kam tlacitko prepne
@@ -39,9 +39,10 @@ pub fn update_ui(
     }
     if wave.is_changed() {
         let w = wave_def(wave.0.max(1));
-        let boss = w.boss.map_or(String::new(), |(b, _)| format!(" BOSS {}", boss_def(b).name));
-        let sd = if wave.0 > LAST_WAVE { " SUDDEN DEATH" } else { "" };
-        for mut t in q_wave.iter_mut() { t.0 = format!("Vlna: {}/{} ({}HP){}{}", wave.0, LAST_WAVE, w.small.2 as i32, boss, sd); }
+        // kratke: jmeno bosse se do liste na telefon nevejde a text pak pretekal pres ostatni udaje
+        let boss = w.boss.map_or(String::new(), |_| " BOSS".to_string());
+        let sd = if wave.0 > LAST_WAVE { " SD" } else { "" };
+        for mut t in q_wave.iter_mut() { t.0 = format!("Vlna: {}/{} {}HP{}{}", wave.0, LAST_WAVE, w.small.2 as i32, boss, sd); }
     }
 }
 
