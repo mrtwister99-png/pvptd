@@ -33,6 +33,135 @@ fx_material!(GlowMaterial, "shaders/glow.wgsl");
 fx_material!(RangeMaterial, "shaders/range.wgsl");
 fx_material!(ShockwaveMaterial, "shaders/shockwave.wgsl");
 
+// === SHADEROVE VEZE A JEJICH STRELY ===
+// Kazda vez ma vlastni shader, cas jde do materialu v uniformu (TimeParams.t.x).
+#[derive(ShaderType, Clone, Copy, Debug, Default)]
+pub struct TimeParams { pub t: Vec4 } // x = cas ve sekundach
+
+macro_rules! time_material {
+    ($name:ident, $path:literal) => {
+        #[derive(Asset, TypePath, AsBindGroup, Clone, Debug)]
+        pub struct $name {
+            #[uniform(0)]
+            pub time: TimeParams,
+        }
+        impl Material2d for $name {
+            fn fragment_shader() -> ShaderRef { $path.into() }
+            fn alpha_mode(&self) -> AlphaMode2d { AlphaMode2d::Blend }
+        }
+    };
+}
+time_material!(GlitchTurretMaterial, "shaders/glitch_turret.wgsl");
+time_material!(GlitchBulletMaterial, "shaders/glitch_bullet.wgsl");
+time_material!(FrostBulletMaterial, "shaders/frost_bullet.wgsl");
+time_material!(CookedTurretMaterial, "shaders/cooked_turret.wgsl");
+time_material!(CookedBulletMaterial, "shaders/cooked_bullet.wgsl");
+time_material!(CtrlZTurretMaterial, "shaders/ctrlz_turret.wgsl");
+time_material!(CtrlZBulletMaterial, "shaders/ctrlz_bullet.wgsl");
+time_material!(AimbotTurretMaterial, "shaders/aimbot_turret.wgsl");
+time_material!(AimbotBulletMaterial, "shaders/aimbot_bullet.wgsl");
+
+// sdilene materialy (cas se do nich pise kazdy snimek) a ctverec pro mesh
+#[derive(Resource, Default)]
+pub struct ShaderMats {
+    pub quad: Handle<Mesh>,
+    pub glitch_turret: Handle<GlitchTurretMaterial>,
+    pub glitch_bullet: Handle<GlitchBulletMaterial>,
+    pub frost_bullet: Handle<FrostBulletMaterial>,
+    pub cooked_turret: Handle<CookedTurretMaterial>,
+    pub cooked_bullet: Handle<CookedBulletMaterial>,
+    pub ctrlz_turret: Handle<CtrlZTurretMaterial>,
+    pub ctrlz_bullet: Handle<CtrlZBulletMaterial>,
+    pub aimbot_turret: Handle<AimbotTurretMaterial>,
+    pub aimbot_bullet: Handle<AimbotBulletMaterial>,
+}
+
+// vez, ktera se kresli shaderem (None = barevny ctverecek / ikona)
+fn shader_tower(kind: u8) -> bool {
+    matches!(
+        kind,
+        crate::constants::GLITCH_INJECTOR | crate::special::NERFKA | crate::special::PEPA | crate::special::SNIPER
+    )
+}
+
+// strela, ktera se kresli shaderem
+pub fn shader_bullet(kind: u8) -> bool {
+    shader_tower(kind) || kind == crate::special::MRAZAK
+}
+
+// Poole střel a veze sdileji entity, takze se pred novym vzhledem musi sundat vsechny ostatni materialy.
+pub fn clear_bullet_visual(commands: &mut Commands, e: Entity) {
+    commands.entity(e).remove::<(
+        Sprite,
+        Mesh2d,
+        MeshMaterial2d<GlowMaterial>,
+        MeshMaterial2d<GlitchBulletMaterial>,
+        MeshMaterial2d<FrostBulletMaterial>,
+        MeshMaterial2d<CookedBulletMaterial>,
+        MeshMaterial2d<CtrlZBulletMaterial>,
+        MeshMaterial2d<AimbotBulletMaterial>,
+    )>();
+}
+
+fn clear_turret_visual(commands: &mut Commands, e: Entity) {
+    commands.entity(e).remove::<(
+        Sprite,
+        Mesh2d,
+        MeshMaterial2d<GlitchTurretMaterial>,
+        MeshMaterial2d<CookedTurretMaterial>,
+        MeshMaterial2d<CtrlZTurretMaterial>,
+        MeshMaterial2d<AimbotTurretMaterial>,
+    )>();
+}
+
+fn shader_time_system(
+    time: Res<Time>,
+    mats: Res<ShaderMats>,
+    mut glitch_turrets: ResMut<Assets<GlitchTurretMaterial>>,
+    mut glitch_bullets: ResMut<Assets<GlitchBulletMaterial>>,
+    mut frost_bullets: ResMut<Assets<FrostBulletMaterial>>,
+    mut cooked_turrets: ResMut<Assets<CookedTurretMaterial>>,
+    mut cooked_bullets: ResMut<Assets<CookedBulletMaterial>>,
+    mut ctrlz_turrets: ResMut<Assets<CtrlZTurretMaterial>>,
+    mut ctrlz_bullets: ResMut<Assets<CtrlZBulletMaterial>>,
+    mut aimbot_turrets: ResMut<Assets<AimbotTurretMaterial>>,
+    mut aimbot_bullets: ResMut<Assets<AimbotBulletMaterial>>,
+) {
+    let t = Vec4::new(time.elapsed_secs(), 0.0, 0.0, 0.0);
+    if let Some(m) = glitch_turrets.get_mut(&mats.glitch_turret) { m.time.t = t; }
+    if let Some(m) = glitch_bullets.get_mut(&mats.glitch_bullet) { m.time.t = t; }
+    if let Some(m) = frost_bullets.get_mut(&mats.frost_bullet) { m.time.t = t; }
+    if let Some(m) = cooked_turrets.get_mut(&mats.cooked_turret) { m.time.t = t; }
+    if let Some(m) = cooked_bullets.get_mut(&mats.cooked_bullet) { m.time.t = t; }
+    if let Some(m) = ctrlz_turrets.get_mut(&mats.ctrlz_turret) { m.time.t = t; }
+    if let Some(m) = ctrlz_bullets.get_mut(&mats.ctrlz_bullet) { m.time.t = t; }
+    if let Some(m) = aimbot_turrets.get_mut(&mats.aimbot_turret) { m.time.t = t; }
+    if let Some(m) = aimbot_bullets.get_mut(&mats.aimbot_bullet) { m.time.t = t; }
+}
+
+// nova vez s shaderem dostane misto barevneho ctverecku Mesh2d s materialem;
+// upgrade vez respawnuje, takze to plati i pro vyssi ranky
+fn shader_tower_visual_system(
+    mut commands: Commands,
+    mats: Res<ShaderMats>,
+    mut q: Query<(Entity, &crate::components::Tower, &mut Transform), Added<crate::components::Tower>>,
+) {
+    if q.is_empty() { return; }
+    for (e, tower, mut tf) in q.iter_mut() {
+        if !shader_tower(tower.kind) || crate::constants::tower_icon_path(tower.kind).is_some() { continue; }
+        let s = crate::constants::CELL - 2.0;
+        tf.scale = Vec3::new(s, s, 1.0);
+        clear_turret_visual(&mut commands, e);
+        match tower.kind {
+            crate::constants::GLITCH_INJECTOR => { commands.entity(e).insert(MeshMaterial2d(mats.glitch_turret.clone())); }
+            crate::special::NERFKA => { commands.entity(e).insert(MeshMaterial2d(mats.cooked_turret.clone())); }
+            crate::special::PEPA => { commands.entity(e).insert(MeshMaterial2d(mats.ctrlz_turret.clone())); }
+            _ => { commands.entity(e).insert(MeshMaterial2d(mats.aimbot_turret.clone())); }
+        }
+        commands.entity(e).insert(Mesh2d(mats.quad.clone()));
+    }
+}
+
 pub struct FxPlugin;
 impl Plugin for FxPlugin {
     fn build(&self, app: &mut App) {
@@ -43,9 +172,15 @@ impl Plugin for FxPlugin {
             Material2dPlugin::<GlitchTurretMaterial>::default(),
             Material2dPlugin::<GlitchBulletMaterial>::default(),
             Material2dPlugin::<FrostBulletMaterial>::default(),
+            Material2dPlugin::<CookedTurretMaterial>::default(),
+            Material2dPlugin::<CookedBulletMaterial>::default(),
+            Material2dPlugin::<CtrlZTurretMaterial>::default(),
+            Material2dPlugin::<CtrlZBulletMaterial>::default(),
+            Material2dPlugin::<AimbotTurretMaterial>::default(),
+            Material2dPlugin::<AimbotBulletMaterial>::default(),
         ))
         .add_plugins(StatusFxPlugin)
-        .add_systems(Update, (glitch_time_system, glitch_tower_visual_system).run_if(resource_exists::<GlitchMats>));
+        .add_systems(Update, (shader_time_system, shader_tower_visual_system).run_if(resource_exists::<ShaderMats>));
     }
 }
 
@@ -69,86 +204,34 @@ pub struct ShockwavePool { pub items: Vec<(Entity, Handle<ShockwaveMaterial>)>, 
 
 const SHOCKWAVE_POOL_SIZE: usize = 48;
 
-// === GLITCH INJECTOR: shaderova vez a jeji strela (assets/shaders/glitch_*.wgsl) ===
-#[derive(ShaderType, Clone, Copy, Debug, Default)]
-pub struct GlitchTime { pub t: Vec4 } // x = cas ve sekundach
-
-#[derive(Asset, TypePath, AsBindGroup, Clone, Debug)]
-pub struct GlitchTurretMaterial {
-    #[uniform(0)]
-    pub time: GlitchTime,
-}
-impl Material2d for GlitchTurretMaterial {
-    fn fragment_shader() -> ShaderRef { "shaders/glitch_turret.wgsl".into() }
-}
-
-#[derive(Asset, TypePath, AsBindGroup, Clone, Debug)]
-pub struct GlitchBulletMaterial {
-    #[uniform(0)]
-    pub time: GlitchTime,
-}
-impl Material2d for GlitchBulletMaterial {
-    fn fragment_shader() -> ShaderRef { "shaders/glitch_bullet.wgsl".into() }
-    fn alpha_mode(&self) -> AlphaMode2d { AlphaMode2d::Blend }
-}
-
-// ledova strela veze Loading: 99% (assets/shaders/frost_bullet.wgsl)
-#[derive(Asset, TypePath, AsBindGroup, Clone, Debug)]
-pub struct FrostBulletMaterial {
-    #[uniform(0)]
-    pub time: GlitchTime,
-}
-impl Material2d for FrostBulletMaterial {
-    fn fragment_shader() -> ShaderRef { "shaders/frost_bullet.wgsl".into() }
-    fn alpha_mode(&self) -> AlphaMode2d { AlphaMode2d::Blend }
-}
-
-// sdilene materialy (cas se do nich pise kazdy snimek) a ctverec pro mesh
-#[derive(Resource, Default)]
-pub struct GlitchMats {
-    pub turret: Handle<GlitchTurretMaterial>,
-    pub bullet: Handle<GlitchBulletMaterial>,
-    pub frost_bullet: Handle<FrostBulletMaterial>,
-    pub quad: Handle<Mesh>,
-}
-
-fn glitch_time_system(
-    time: Res<Time>,
-    mats: Res<GlitchMats>,
-    mut turrets: ResMut<Assets<GlitchTurretMaterial>>,
-    mut bullets: ResMut<Assets<GlitchBulletMaterial>>,
-    mut frost: ResMut<Assets<FrostBulletMaterial>>,
-) {
-    let t = Vec4::new(time.elapsed_secs(), 0.0, 0.0, 0.0);
-    if let Some(m) = turrets.get_mut(&mats.turret) { m.time.t = t; }
-    if let Some(m) = bullets.get_mut(&mats.bullet) { m.time.t = t; }
-    if let Some(m) = frost.get_mut(&mats.frost_bullet) { m.time.t = t; }
-}
-
-// nova vez Glitch Injector dostane misto barevneho ctverecku shader (upgrade vez respawnuje, takze to plati i pro ranky)
-fn glitch_tower_visual_system(
+pub fn setup_fx(
     mut commands: Commands,
-    mats: Res<GlitchMats>,
-    mut q: Query<(Entity, &crate::components::Tower, &mut Transform), Added<crate::components::Tower>>,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut waves: ResMut<Assets<ShockwaveMaterial>>,
+    mut glitch_turrets: ResMut<Assets<GlitchTurretMaterial>>,
+    mut glitch_bullets: ResMut<Assets<GlitchBulletMaterial>>,
+    mut frost_bullets: ResMut<Assets<FrostBulletMaterial>>,
+    mut cooked_turrets: ResMut<Assets<CookedTurretMaterial>>,
+    mut cooked_bullets: ResMut<Assets<CookedBulletMaterial>>,
+    mut ctrlz_turrets: ResMut<Assets<CtrlZTurretMaterial>>,
+    mut ctrlz_bullets: ResMut<Assets<CtrlZBulletMaterial>>,
+    mut aimbot_turrets: ResMut<Assets<AimbotTurretMaterial>>,
+    mut aimbot_bullets: ResMut<Assets<AimbotBulletMaterial>>,
 ) {
-    if q.is_empty() { return; }
-    for (e, tower, mut tf) in q.iter_mut() {
-        if tower.kind != crate::constants::GLITCH_INJECTOR || crate::constants::tower_icon_path(tower.kind).is_some() { continue; }
-        let s = crate::constants::CELL - 2.0;
-        tf.scale = Vec3::new(s, s, 1.0);
-        commands.entity(e).remove::<Sprite>().insert((Mesh2d(mats.quad.clone()), MeshMaterial2d(mats.turret.clone())));
-    }
-}
-
-pub fn setup_fx(mut commands: Commands, mut meshes: ResMut<Assets<Mesh>>, mut waves: ResMut<Assets<ShockwaveMaterial>>, mut turret_mats: ResMut<Assets<GlitchTurretMaterial>>, mut bullet_mats: ResMut<Assets<GlitchBulletMaterial>>, mut frost_mats: ResMut<Assets<FrostBulletMaterial>>) {
     let quad = meshes.add(Rectangle::new(1.0, 1.0));
-    let glitch = GlitchMats {
-        turret: turret_mats.add(GlitchTurretMaterial { time: GlitchTime::default() }),
-        bullet: bullet_mats.add(GlitchBulletMaterial { time: GlitchTime::default() }),
-        frost_bullet: frost_mats.add(FrostBulletMaterial { time: GlitchTime::default() }),
+    let t = TimeParams::default();
+    commands.insert_resource(ShaderMats {
         quad: quad.clone(),
-    };
-    commands.insert_resource(glitch);
+        glitch_turret: glitch_turrets.add(GlitchTurretMaterial { time: t }),
+        glitch_bullet: glitch_bullets.add(GlitchBulletMaterial { time: t }),
+        frost_bullet: frost_bullets.add(FrostBulletMaterial { time: t }),
+        cooked_turret: cooked_turrets.add(CookedTurretMaterial { time: t }),
+        cooked_bullet: cooked_bullets.add(CookedBulletMaterial { time: t }),
+        ctrlz_turret: ctrlz_turrets.add(CtrlZTurretMaterial { time: t }),
+        ctrlz_bullet: ctrlz_bullets.add(CtrlZBulletMaterial { time: t }),
+        aimbot_turret: aimbot_turrets.add(AimbotTurretMaterial { time: t }),
+        aimbot_bullet: aimbot_bullets.add(AimbotBulletMaterial { time: t }),
+    });
     let mut pool = ShockwavePool::default();
     for _ in 0..SHOCKWAVE_POOL_SIZE {
         // zacatek v minulosti = neviditelna (shader ji zahodi)

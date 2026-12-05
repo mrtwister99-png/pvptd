@@ -41,8 +41,8 @@ fn attack_def(kind: u8) -> AttackDef {
     match kind {
         // Bramboromet
         1 => AttackDef { speed: 600.0, size: Vec2::new(14.0, 28.0), size_per_level: 0.10, color: Color::srgb(1.0, 1.0, 0.8), image: Some("bullets/sip.png"), rot_offset: -FRAC_PI_2, hit_radius: 24.0, slow: false, chain_radius: 150.0, chain_falloff: 0.75, push_speed: 500.0 },
-        // Nerfka
-        2 => AttackDef { speed: 380.0, size: Vec2::new(18.0, 18.0), size_per_level: 0.15, color: Color::srgb(1.0, 0.6, 0.1), image: Some("bullets/cannon.png"), rot_offset: 0.0, hit_radius: 30.0, slow: false, chain_radius: 150.0, chain_falloff: 0.75, push_speed: 500.0 },
+        // Cooked (drive Nerfka): rozhavena strela se shaderem (assets/shaders/cooked_bullet.wgsl)
+        2 => AttackDef { speed: 520.0, size: Vec2::new(52.0, 28.0), size_per_level: 0.04, color: Color::srgb(1.0, 0.6, 0.1), image: None, rot_offset: 0.0, hit_radius: 30.0, slow: false, chain_radius: 150.0, chain_falloff: 0.75, push_speed: 500.0 },
         // Babicka
         3 => AttackDef { speed: 450.0, size: Vec2::new(9.0, 9.0), size_per_level: 0.10, color: Color::srgb(0.2, 0.6, 1.0), image: None, rot_offset: 0.0, hit_radius: 26.0, slow: false, chain_radius: 150.0, chain_falloff: 0.75, push_speed: 500.0 },
         // Router
@@ -55,10 +55,12 @@ fn attack_def(kind: u8) -> AttackDef {
         7 => AttackDef { speed: 1100.0, size: Vec2::new(54.0, 30.0), size_per_level: 0.06, color: Color::srgb(0.1, 0.85, 0.95), image: None, rot_offset: 0.0, hit_radius: 26.0, slow: false, chain_radius: 150.0, chain_falloff: 0.75, push_speed: 500.0 },
         // Loading: 99%: ledovy rampouch se shaderem (assets/shaders/frost_bullet.wgsl), plosny mraz
         8 => AttackDef { speed: 700.0, size: Vec2::new(48.0, 26.0), size_per_level: 0.05, color: Color::srgb(0.2, 0.9, 0.9), image: None, rot_offset: 0.0, hit_radius: 26.0, slow: false, chain_radius: 150.0, chain_falloff: 0.75, push_speed: 500.0 },
-        10 => AttackDef { speed: 500.0, size: Vec2::new(14.0, 14.0), size_per_level: 0.10, color: Color::srgb(0.7, 0.1, 0.1), image: None, rot_offset: 0.0, hit_radius: 26.0, slow: false, chain_radius: 150.0, chain_falloff: 0.75, push_speed: 500.0 },
+        // Aimbot.exe: zlata prurazna kulka se shaderem (assets/shaders/aimbot_bullet.wgsl)
+        10 => AttackDef { speed: 500.0, size: Vec2::new(62.0, 26.0), size_per_level: 0.05, color: Color::srgb(0.7, 0.1, 0.1), image: None, rot_offset: 0.0, hit_radius: 26.0, slow: false, chain_radius: 150.0, chain_falloff: 0.75, push_speed: 500.0 },
         11 => AttackDef { speed: 450.0, size: Vec2::new(9.0, 9.0), size_per_level: 0.10, color: Color::srgb(0.75, 0.35, 0.75), image: None, rot_offset: 0.0, hit_radius: 26.0, slow: false, chain_radius: 150.0, chain_falloff: 0.75, push_speed: 500.0 },
         12 => AttackDef { speed: 450.0, size: Vec2::new(9.0, 9.0), size_per_level: 0.10, color: Color::srgb(0.55, 0.2, 0.85), image: None, rot_offset: 0.0, hit_radius: 26.0, slow: false, chain_radius: 150.0, chain_falloff: 0.75, push_speed: 500.0 },
-        13 => AttackDef { speed: 420.0, size: Vec2::new(10.0, 10.0), size_per_level: 0.10, color: Color::srgb(1.0, 0.65, 0.9), image: None, rot_offset: 0.0, hit_radius: 26.0, slow: false, chain_radius: 150.0, chain_falloff: 0.75, push_speed: 500.0 },
+        // Ctrl+Z (drive Pepa): tlakovy srpek se shaderem (assets/shaders/ctrlz_bullet.wgsl)
+        13 => AttackDef { speed: 420.0, size: Vec2::new(50.0, 34.0), size_per_level: 0.05, color: Color::srgb(1.0, 0.65, 0.9), image: None, rot_offset: 0.0, hit_radius: 26.0, slow: false, chain_radius: 150.0, chain_falloff: 0.75, push_speed: 500.0 },
         _ => AttackDef { speed: 550.0, size: Vec2::new(8.0, 8.0), size_per_level: 0.0, color: Color::srgb(1.0, 1.0, 0.8), image: None, rot_offset: 0.0, hit_radius: 26.0, slow: false, chain_radius: 150.0, chain_falloff: 0.75, push_speed: 500.0 },
     }
 }
@@ -73,9 +75,10 @@ pub fn tower_shoot(
     mut tex_cache: Local<HashMap<&'static str, Handle<Image>>>, // textury strel nacist jen jednou
     mut towers: Query<(&Transform, &mut Tower, Option<&crate::components::TowerSlow>, Option<&crate::components::TowerMods>), (With<Tower>, Without<Creep>)>,
     creeps: Query<(&Transform, Has<Air>), (With<Creep>, Without<Tower>)>,
+    mut flying: Query<(&Transform, &mut Bullet), (Without<Tower>, Without<Creep>)>,
     mut fx: ResMut<crate::fx::FxAssets>,
     mut glow_mats: ResMut<Assets<crate::fx::GlowMaterial>>,
-    glitch: Res<crate::fx::GlitchMats>,
+    shader_mats: Res<crate::fx::ShaderMats>,
 ) {
     if paused.0 { return; }
     let mut rng = rand::thread_rng();
@@ -104,37 +107,61 @@ pub fn tower_shoot(
         let Some(target) = target else { continue; };
         let dir = (target - t_pos).normalize_or_zero();
         if dir == Vec2::ZERO { continue; }
-        let Some(b_ent) = bullet_pool.free.pop() else { continue; }; // pool prazdny -> cooldown se nespotrebuje, zkusi znovu
-
         let atk = attack_def(tower.kind);
         let size = atk.size * (1.0 + atk.size_per_level * (tower.level as f32 - 1.0));
-        // strely kreslene shaderem (Glitch Injector, Loading: 99%) musi byt natocene po smeru letu
-        let shader_bullet = matches!(tower.kind, crate::constants::GLITCH_INJECTOR | crate::special::MRAZAK);
+        // strely kreslene shaderem musi byt natocene po smeru letu
+        let shader_bullet = crate::fx::shader_bullet(tower.kind);
         let angle = if atk.image.is_some() || shader_bullet { dir.y.atan2(dir.x) + atk.rot_offset } else { 0.0 }; // strela leti rovne, natoceni staci nastavit jednou
         let mut shot_damage = (tower.damage_min + tower.damage_max) * 0.5 * mods.map_or(1.0, |m| m.dmg_mul);
         if tower.kind == crate::special::KATAPULT && tower.level >= 7 && rng.gen::<f32>() < 0.20 {
             shot_damage *= 2.0;
         }
-        // strela s obrazkem = sprite; bez obrazku = zarici shader (ctverec s glow materialem, zare 3x vetsi nez strela)
+        // Cooked strili velmi rychle: kdyz uz jeho strela leti, prida se do ni damage,
+        // misto aby vznikla nova entita (mene strel = mene prace kazdy snimek)
+        if tower.kind == crate::special::NERFKA {
+            let mut merged = false;
+            for (_, mut b) in flying.iter_mut() {
+                if b.active && b.owner_side == Some(tower.side)
+                    && b.owner_row == tower.row as u8 && b.owner_col == tower.col as u8
+                {
+                    b.damage += shot_damage;
+                    merged = true;
+                    break;
+                }
+            }
+            if merged {
+                tower.cooldown = 1.0 / (tower.fire_rate * t_slow.map_or(1.0, |s| s.factor) * mods.map_or(1.0, |m| m.rate_mul));
+                tower.hit_count += 1;
+                continue;
+            }
+        }
+        let Some(b_ent) = bullet_pool.free.pop() else { continue; }; // pool prazdny -> cooldown se nespotrebuje, zkusi znovu
+
+        // strela s obrazkem = sprite; bez obrazku = shader (nebo zarici glow pro ostatni veze)
         let mut tf = Transform::from_xyz(t_tf.translation.x, t_tf.translation.y, 6.0).with_rotation(Quat::from_rotation_z(angle));
+        crate::fx::clear_bullet_visual(&mut commands, b_ent); // po puljcene entite nesmi zustat stary material
         match atk.image {
             Some(path) => {
                 let sprite = Sprite { image: tex_cache.entry(path).or_insert_with(|| asset_server.load(path)).clone(), custom_size: Some(size), ..default() };
-                commands.entity(b_ent).remove::<(Mesh2d, MeshMaterial2d<crate::fx::GlowMaterial>, MeshMaterial2d<crate::fx::GlitchBulletMaterial>, MeshMaterial2d<crate::fx::FrostBulletMaterial>)>().insert(sprite);
-            }
-            None if tower.kind == crate::constants::GLITCH_INJECTOR => {
-                tf.scale = Vec3::new(size.x, size.y, 1.0); // shader kresli hrot i chvost do celeho ctverce
-                commands.entity(b_ent).remove::<(Sprite, MeshMaterial2d<crate::fx::GlowMaterial>, MeshMaterial2d<crate::fx::FrostBulletMaterial>)>().insert((Mesh2d(glitch.quad.clone()), MeshMaterial2d(glitch.bullet.clone())));
-            }
-            None if tower.kind == crate::special::MRAZAK => {
-                tf.scale = Vec3::new(size.x, size.y, 1.0);
-                commands.entity(b_ent).remove::<(Sprite, MeshMaterial2d<crate::fx::GlowMaterial>, MeshMaterial2d<crate::fx::GlitchBulletMaterial>)>().insert((Mesh2d(glitch.quad.clone()), MeshMaterial2d(glitch.frost_bullet.clone())));
+                commands.entity(b_ent).insert(sprite);
             }
             None => {
-                let s = (size.x.max(size.y) * 5.0).max(30.0); // zare je vetsi nez samotna strela
-                tf.scale = Vec3::new(s, s, 1.0);
-                let mat = fx.glow_for(tower.kind, atk.color, &mut glow_mats);
-                commands.entity(b_ent).remove::<(Sprite, MeshMaterial2d<crate::fx::GlitchBulletMaterial>, MeshMaterial2d<crate::fx::FrostBulletMaterial>)>().insert((Mesh2d(fx.quad.clone()), MeshMaterial2d(mat)));
+                if shader_bullet {
+                    tf.scale = Vec3::new(size.x, size.y, 1.0); // shader kresli hrot i chvost do celeho ctverce
+                    match tower.kind {
+                        crate::constants::GLITCH_INJECTOR => { commands.entity(b_ent).insert(MeshMaterial2d(shader_mats.glitch_bullet.clone())); }
+                        crate::special::MRAZAK => { commands.entity(b_ent).insert(MeshMaterial2d(shader_mats.frost_bullet.clone())); }
+                        crate::special::NERFKA => { commands.entity(b_ent).insert(MeshMaterial2d(shader_mats.cooked_bullet.clone())); }
+                        crate::special::PEPA => { commands.entity(b_ent).insert(MeshMaterial2d(shader_mats.ctrlz_bullet.clone())); }
+                        _ => { commands.entity(b_ent).insert(MeshMaterial2d(shader_mats.aimbot_bullet.clone())); }
+                    }
+                    commands.entity(b_ent).insert(Mesh2d(shader_mats.quad.clone()));
+                } else {
+                    let s = (size.x.max(size.y) * 5.0).max(30.0); // zare je vetsi nez samotna strela
+                    tf.scale = Vec3::new(s, s, 1.0);
+                    let mat = fx.glow_for(tower.kind, atk.color, &mut glow_mats);
+                    commands.entity(b_ent).insert((Mesh2d(fx.quad.clone()), MeshMaterial2d(mat)));
+                }
             }
         }
         commands.entity(b_ent).insert((

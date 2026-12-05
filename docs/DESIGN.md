@@ -152,7 +152,7 @@ Staty R1: cena (g) / damage / interval útoku (s) / dosah (políčka). Všechny 
 | # | Věž (původně) | Typ | Staty R1 | Co dělá |
 |---|---|---|---|---|
 | 1 | Packet Bomb (Bramboromet) | výbušné | 60 / 18 / 1,20 / 2,00 | splash, na R7 15 % šance na stun 0,5 s |
-| 2 | Cooked (Nerfka) | fyzické | 40 / 4 / 0,25 / 1,50 | rychlá střelba, +5 % rychlost za sousední Cooked |
+| 2 | Cooked (Nerfka) | fyzické | 40 / 4 / 0,25 / 1,50 | rychlá střelba, +5 % rychlost za sousední Cooked; vlastní shader věže i střely; když už jeho střela letí, další zásah se do ní přičte (méně entit) |
 | 3 | Caps Lock (Babička) | fyzické | 60 / 12 / 0,80 / 1,75 | každý 6. zásah 2× dmg + stun 1 s |
 | 4 | Wi-Fi pro hosty (Router) | magické | 60 / 7 / 0,70 / 2,00 | slow 12 %, na R7 disconnect 1,5 s |
 | 5 | Firewall na jehlách (Kaktus) | průrazné | 60 / 11 / 0,70 / 1,75 | snižuje armor, bleed |
@@ -160,10 +160,10 @@ Staty R1: cena (g) / damage / interval útoku (s) / dosah (políčka). Všechny 
 | 7 | Glitch Injector (Muchomůrka) | magické | 60 / 5 / 0,30 / 1,20 | rychlý na krátkou vzdálenost, jed se stacky; +10 % attack speed za každý další Glitch Injector v dosahu, od 2 i +10 % dosahu; vlastní shader (vez i strela) |
 | 8 | Načítání: 99 % (Mrazák) | magické | 80 / 8 / 0,95 / 2,00 | plošný mraz: zpomalení 25 % a zamrazí až tolik cílů, kolik je rank (R1 = 1, R7 = 7) na 1,2 s; vlastní shader střely (ledový rampouch) |
 | 9 | Řetězovej mail (Tesla) | magické | 80 / 13 / 1,00 / 2,00 | chain 3 cíle, na R7 5 |
-| 10 | Aimbot.exe (Sniper) | průrazné | 100 / 42 / 1,80 / 3,25 | dlouhý dosah, kritika, poprava slabých |
+| 10 | Aimbot.exe (Sniper) | průrazné | 100 / 42 / 1,80 / 3,25 | dlouhý dosah, kritika, poprava slabých; vlastní shader věže i střely |
 | 11 | ZIP bomba (Katapult) | výbušné | 100 / 38 / 2,00 / 2,50 | těžký splash |
 | 12 | Bass Boost 200 % (DJ) | fyzické | 80 / 10 / 0,85 / 1,75 | knockback, každých 10 s DROP |
-| 13 | Ctrl+Z (Pepa z Hospody) | fyzické | 80 / 9 / 1,00 / 1,75 | creep jde chvíli opačně po trase |
+| 13 | Ctrl+Z (Pepa z Hospody) | fyzické | 80 / 9 / 1,00 / 1,75 | creep jde chvíli opačně po trase; vlastní shader věže i střely |
 | 15 | Zrušit Premium (Daňový úřad) | magické | 100 / 10 / 1,00 / 2,00 | cíl dostává +8 % dmg, ruší štít a heal |
 | 16 | Alt+F4 (Chuck Norris) | čisté | 240 / 45 / 1,50 / 2,00 | poprava pod 30 % HP, boss −20 % max HP |
 | 17 | „Skill issue.“ (Tchyně) | fyzické | 200 / 32 / 1,20 / 2,00 | kritika, −20 % max HP, stun bosse |

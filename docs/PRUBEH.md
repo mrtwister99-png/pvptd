@@ -120,3 +120,12 @@
 - Opraveno přepínání materiálů v poolu střel: když se stejná entita použije pro jinou věž, odstraní se i materiály ostatních shaderů, aby po strele nezůstal starý efekt.
 - Popis věže a testy v `special.rs` srovnány s novým chováním.
 - Ověření: `cargo test` 55 testů, `cargo check` bez chyb, shader prošel parsováním i validací v naga. Vzhled ve hře neověřen.
+
+### 2026-12-05 – Shadery pro Cooked, Ctrl+Z a Aimbot.exe, slévání střel Cooked
+
+- **Cooked** (druh 2, dřív Clicker Farm/Nerfka): vlastní shader věže `assets/shaders/cooked_turret.wgsl` (dvě přehřáté hlavně, zpětný ráz, střídání hlavní, pára, varovné pruhy, záběr rámem) a střela `assets/shaders/cooked_bullet.wgsl` (rozžhavené jádro s kouřovým chvostem). Místo obrázku `bullets/cannon.png` jede shader.
+- **Slévání střel Cooked**: když jeho střela už letí, další výstřel se do ní přičte (damage se sečte) a nová entita nevznikne. Šetří to entity i práci každý snímek; kadence a DPS zůstávají stejné.
+- **Ctrl+Z** (druh 13): shader věže s kinetickým beranidlem, nabíjením, úderem a tlakovou vlnou a střela jako tlakový srpek.
+- **Aimbot.exe** (druh 10): shader věže se zaměřovacím HUD kruhem, laserem a zlatým crit výstřelem každou třetí ránu a zlatá průrazná střela se sonic ringem.
+- Všechny shaderové materiály jsou v `src/fx.rs` (`ShaderMats`, 9 shaderů s časem v uniformu), věž si vzhled vymění `shader_tower_visual_system` a střely dostávají materiál v `tower_shoot`. Před novým vzhledem se z půjčené entity sundají všechny ostatní materiály, aby nezůstal starý efekt.
+- Ověření: `cargo check` bez chyb, `cargo test` 55 testů, všech 6 nových WGSL shaderů prošlo parsováním i validací v naga. Vzhled ve hře neověřen.
