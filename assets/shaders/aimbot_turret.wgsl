@@ -73,7 +73,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
 
     // zakladna bunkru
     if (base_dist < 0.0) {
-        col = vec3<f32>(0.13, 0.15, 0.13);
+        col = vec3<f32>(0.28, 0.32, 0.28);
         // zlate elitni prýmky (3 prouzky v rohu = 3x crit rank)
         let p_rank = abs(uv);
         if (p_rank.x > 0.42 && p_rank.y > 0.42) {
@@ -91,14 +91,14 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
 
     // vykresleni vojaka a zbrane
     if (unit_shape < 0.0) {
-        col = vec3<f32>(0.22, 0.25, 0.22); // takticka zbroj
+        col = vec3<f32>(0.42, 0.47, 0.42); // takticka zbroj
         // cerna karbonova hlaven
         if (barrel < 0.0) {
-            col = vec3<f32>(0.1, 0.11, 0.12);
+            col = vec3<f32>(0.22, 0.24, 0.26);
         }
         // helma a svitici takticky hledacek (visor)
         if (helmet < 0.0) {
-            col = vec3<f32>(0.16, 0.19, 0.17);
+            col = vec3<f32>(0.32, 0.37, 0.33);
             let visor = sd_box(p_turret - vec2<f32>(0.11, 0.0), vec2<f32>(0.05, 0.13));
             if (visor < 0.0) {
                 col = hud_color * 1.5;

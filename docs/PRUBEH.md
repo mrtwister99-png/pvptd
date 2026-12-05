@@ -142,3 +142,10 @@
 - Kazda shaderova vez (Glitch Injector, Cooked, Ctrl+Z, Aimbot.exe) ma vlastni material a v jeho uniformu uz leti i uhel mireni (`time.y`): hlava veze se plynule staci za nejblizsim creepem v dosahu (`turret_aim_system`, komponenty `TurretGfx` / `TurretAim`). Zakladna veze zustava stat, otaci se jen hlava.
 - Cooked shader je svetlejsi a citelnejsi: kov hlavni i kabiny je vyrazne svetlejsi, varovne pruhy na zakladne jsou uzsi, takze vez uz nečte jako tmavy pruhovany ctverec; pri rane se hlava jemne otrese.
 - Overeno: `cargo check` bez chyb, `cargo test` bez chyb. Vzhled ani mireni ve hre jsem nevidel (chybi `naga` pro validaci WGSL; zmeny jsou jen `params.time.y` misto puvodniho sin/cos uhlu).
+
+### 2026-12-05 - Loading: 99% ma vlastni shader veze, Ctrl+Z a Aimbot.exe jsou citelnejsi
+
+- `Loading: 99%` (druh 8) dostal chybejici shader veze `assets/shaders/loading_turret.wgsl`: ledova zakladna s primrzlym snehem, ukazatel nacitani plny na 99 % (posledni 1 % blika cervene a nikdy nedobehne), mrazici hlava se hroty, ktera se staci za creepem, svitici jadro a mrazivy opar. Drive mela tahle vez jen shader strely, takze vypadala jako barevny ctverecek.
+- `Ctrl+Z` a `Aimbot.exe` mely stejny problem jako puvodne Cooked: kov zakladny, tela a hlavne byl temer cerny, takze vez vypadala jako tmavy ctverec. Barvy jsou zesvetlene (zakladna, telo, pisty, zbroj, hlaven, helma), silueta veze je tak citelna i na malem telefonu.
+- Shaderova mrizka je tim sjednocena: vsech 5 shaderovych vezi (Glitch Injector, Cooked, Loading: 99%, Ctrl+Z, Aimbot.exe) ma vlastni shader veze i strely, hlavy se otaceji za nejblizsim creepem.
+- Overeno: `cargo check` bez chyb, `cargo test` 55 testu, vsech 5 shaderu vezi proslo parsovanim i validaci v naga 23.1.0 (vcetne noveho `loading_turret.wgsl`). Vzhled ve hre ani na telefonu jsem nevidel.

@@ -76,7 +76,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
 
     // zakladna
     if (base_dist < 0.0) {
-        col = vec3<f32>(0.12, 0.15, 0.22);
+        col = vec3<f32>(0.26, 0.33, 0.46);
         // rohove stabilizatory
         if (abs(uv.x) > 0.45 && abs(uv.y) > 0.45) {
             col = vec3<f32>(0.85, 0.55, 0.1) * 0.85; // zlate prumyslove patky
@@ -86,7 +86,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
 
     // telo a pisty veze
     if (turret_shape < 0.0) {
-        col = vec3<f32>(0.18, 0.22, 0.32);
+        col = vec3<f32>(0.38, 0.46, 0.62);
         // svitici kondenzator uprostred (nabiji se zlate pred uderem)
         let core = sd_box(p_turret + vec2<f32>(0.12, 0.0), vec2<f32>(0.18, 0.2));
         if (core < 0.0) {
