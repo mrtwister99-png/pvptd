@@ -29,13 +29,13 @@ pub fn get_tower_def(kind: u8, level: u32) -> TowerDef {
         (
             [1.0, 1.65, 2.50][rank],
             [1.0, 0.92, 0.84][rank],
-            [1.0, 1.05, 1.10][rank],
+            [1.0, 1.08, 1.16][rank],
         )
     } else {
         (
             [1.0, 1.35, 1.80, 2.35, 3.05, 3.90, 5.00][rank],
             [1.0, 0.96, 0.92, 0.88, 0.84, 0.80, 0.75][rank],
-            [1.0, 1.00, 1.05, 1.05, 1.10, 1.10, 1.15][rank],
+            [1.0, 1.06, 1.12, 1.18, 1.24, 1.30, 1.36][rank], // kazdy rank trochu zvetsi dosah
         )
     };
 
@@ -81,34 +81,34 @@ fn base_tower_def(kind: u8) -> TowerDef {
     // staty R1 podle stat-sheetu (navrh k testovani): cena, damage, interval utoku (s), dosah a splash v polickach
     match kind {
         1 => make("Packet Bomb", 60, 18.0, 1.20, 2.00, 0.4, 0.0, 0.0, 0.0, 0, C::srgb(0.9, 0.6, 0.2)),
-        2 => make("Clicker Farma", 40, 4.0, 0.25, 1.50, 0.0, 0.0, 0.0, 0.0, 0, C::srgb(0.9, 0.3, 0.55)),
+        2 => make("Clicker Farm", 40, 4.0, 0.25, 1.50, 0.0, 0.0, 0.0, 0.0, 0, C::srgb(0.9, 0.3, 0.55)),
         3 => make("Caps Lock", 60, 12.0, 0.80, 1.75, 0.0, 0.0, 0.0, 0.0, 0, C::srgb(0.7, 0.45, 0.25)),
-        4 => make("Wi-Fi pro hosty", 60, 7.0, 0.70, 2.00, 0.0, 0.12, 0.0, 0.0, 0, C::srgb(0.2, 0.8, 0.9)),
-        5 => make("Firewall na jehlach", 60, 11.0, 0.70, 1.75, 0.0, 0.0, 2.0, 3.0, 0, C::srgb(0.2, 0.7, 0.25)),
-        6 => make("CPU bez pasty", 80, 12.0, 1.10, 1.75, 0.0, 0.0, 8.0, 3.0, 0, C::srgb(1.0, 0.35, 0.1)),
+        4 => make("Guest Wi-Fi", 60, 7.0, 0.70, 2.00, 0.0, 0.12, 0.0, 0.0, 0, C::srgb(0.2, 0.8, 0.9)),
+        5 => make("Needle Firewall", 60, 11.0, 0.70, 1.75, 0.0, 0.0, 2.0, 3.0, 0, C::srgb(0.2, 0.7, 0.25)),
+        6 => make("CPU Without Thermal Paste", 80, 12.0, 1.10, 1.75, 0.0, 0.0, 8.0, 3.0, 0, C::srgb(1.0, 0.35, 0.1)),
         7 => make("Glitch Injector", 60, 6.0, 0.65, 1.75, 0.0, 0.0, 2.0, 5.0, 0, C::srgb(0.3, 0.75, 0.3)),
-        8 => make("Nacitani: 99 %", 80, 8.0, 0.95, 2.00, 0.0, 0.25, 0.0, 0.0, 0, C::srgb(0.3, 0.7, 1.0)),
-        9 => make("Retezovej mail", 80, 13.0, 1.00, 2.00, 0.0, 0.0, 0.0, 0.0, 2, C::srgb(0.95, 0.85, 0.2)),
+        8 => make("Loading: 99%", 80, 8.0, 0.95, 2.00, 0.0, 0.25, 0.0, 0.0, 0, C::srgb(0.3, 0.7, 1.0)),
+        9 => make("Chain Mail", 80, 13.0, 1.00, 2.00, 0.0, 0.0, 0.0, 0.0, 2, C::srgb(0.95, 0.85, 0.2)),
         10 => make("Aimbot.exe", 100, 42.0, 1.80, 3.25, 0.0, 0.0, 0.0, 0.0, 0, C::srgb(0.4, 0.5, 0.95)),
-        11 => make("ZIP bomba", 100, 38.0, 2.00, 2.50, 0.65, 0.0, 0.0, 0.0, 0, C::srgb(0.55, 0.4, 0.25)),
+        11 => make("ZIP Bomb", 100, 38.0, 2.00, 2.50, 0.65, 0.0, 0.0, 0.0, 0, C::srgb(0.55, 0.4, 0.25)),
         12 => {
-            let mut def = make("Bass Boost 200 %", 80, 10.0, 0.85, 1.75, 0.0, 0.0, 0.0, 0.0, 0, C::srgb(0.8, 0.3, 0.9));
+            let mut def = make("Bass Boost 200%", 80, 10.0, 0.85, 1.75, 0.0, 0.0, 0.0, 0.0, 0, C::srgb(0.8, 0.3, 0.9));
             def.push_chance = 1.0;
             def.push_dist = cell * 0.7;
             def
         }
         13 => make("Ctrl+Z", 80, 9.0, 1.00, 1.75, 0.0, 0.0, 0.0, 0.0, 0, C::srgb(0.65, 0.4, 0.2)),
-        14 => make("AFK Farma", 100, 4.0, 1.20, 1.25, 0.0, 0.0, 0.0, 0.0, 0, C::srgb(0.95, 0.8, 0.15)),
-        15 => make("Zrusit Premium", 100, 10.0, 1.00, 2.00, 0.0, 0.0, 0.0, 0.0, 0, C::srgb(0.55, 0.45, 0.9)),
+        14 => make("AFK Farm", 100, 4.0, 1.20, 1.25, 0.0, 0.0, 0.0, 0.0, 0, C::srgb(0.95, 0.8, 0.15)),
+        15 => make("Cancel Premium", 100, 10.0, 1.00, 2.00, 0.0, 0.0, 0.0, 0.0, 0, C::srgb(0.55, 0.45, 0.9)),
         16 => make("Alt+F4", 240, 45.0, 1.50, 2.00, 0.0, 0.0, 0.0, 0.0, 0, C::srgb(0.9, 0.2, 0.2)),
         17 => make("Skill issue.", 200, 32.0, 1.20, 2.00, 0.0, 0.0, 0.0, 0.0, 0, C::srgb(0.7, 0.2, 0.55)),
-        18 => make("Prihlas se znovu", 240, 12.0, 1.25, 2.00, 0.0, 0.6, 0.0, 0.0, 0, C::srgb(0.2, 0.55, 0.2)),
-        19 => make("RGB pridava FPS", 200, 14.0, 0.90, 1.75, 0.0, 0.0, 0.0, 0.0, 0, C::srgb(0.9, 0.45, 0.2)),
-        20 => make("Tezar v prohlizeci", 160, 6.0, 1.10, 1.50, 0.0, 0.0, 0.0, 0.0, 0, C::srgb(0.9, 0.8, 0.2)),
+        18 => make("Log In Again", 240, 12.0, 1.25, 2.00, 0.0, 0.6, 0.0, 0.0, 0, C::srgb(0.2, 0.55, 0.2)),
+        19 => make("RGB Boosts FPS", 200, 14.0, 0.90, 1.75, 0.0, 0.0, 0.0, 0.0, 0, C::srgb(0.9, 0.45, 0.2)),
+        20 => make("Browser Miner", 160, 6.0, 1.10, 1.50, 0.0, 0.0, 0.0, 0.0, 0, C::srgb(0.9, 0.8, 0.2)),
         21 => make("Desync", 200, 16.0, 1.00, 2.00, 0.0, 0.0, 0.0, 0.0, 0, C::srgb(0.65, 0.8, 0.3)),
         22 => make("Script Kiddie", 200, 18.0, 0.85, 2.25, 0.0, 0.0, 0.0, 0.0, 0, C::srgb(0.2, 0.9, 0.8)),
-        23 => make("Mod na powertripu", 200, 15.0, 0.95, 2.25, 0.0, 0.0, 0.0, 0.0, 0, C::srgb(0.95, 0.55, 0.7)),
-        24 => make("Vratit odesilateli", 240, 16.0, 1.30, 2.25, 0.0, 0.0, 0.0, 0.0, 0, C::srgb(0.25, 0.15, 0.4)),
+        23 => make("Mod on a Power Trip", 200, 15.0, 0.95, 2.25, 0.0, 0.0, 0.0, 0.0, 0, C::srgb(0.95, 0.55, 0.7)),
+        24 => make("Return to Sender", 240, 16.0, 1.30, 2.25, 0.0, 0.0, 0.0, 0.0, 0, C::srgb(0.25, 0.15, 0.4)),
         25 => make("sudo ban", 240, 24.0, 0.90, 2.00, 0.0, 0.0, 0.0, 0.0, 0, C::srgb(0.7, 0.7, 0.75)),
         _ => make("Unknown", 999, 1.0, 1.0, 2.0, 0.0, 0.0, 0.0, 0.0, 0, C::srgb(0.5, 0.5, 0.5)),
     }
@@ -122,29 +122,29 @@ mod tests {
     fn roster_matches_the_stat_sheet() {
         let expected = [
             ("PACKET BOMB", 60, 18.0, 1.20, 2.00),
-            ("CLICKER FARMA", 40, 4.0, 0.25, 1.50),
+            ("CLICKER FARM", 40, 4.0, 0.25, 1.50),
             ("CAPS LOCK", 60, 12.0, 0.80, 1.75),
-            ("WI-FI PRO HOSTY", 60, 7.0, 0.70, 2.00),
-            ("FIREWALL NA JEHLACH", 60, 11.0, 0.70, 1.75),
-            ("CPU BEZ PASTY", 80, 12.0, 1.10, 1.75),
+            ("GUEST WI-FI", 60, 7.0, 0.70, 2.00),
+            ("NEEDLE FIREWALL", 60, 11.0, 0.70, 1.75),
+            ("CPU WITHOUT THERMAL PASTE", 80, 12.0, 1.10, 1.75),
             ("GLITCH INJECTOR", 60, 6.0, 0.65, 1.75),
-            ("NACITANI: 99 %", 80, 8.0, 0.95, 2.00),
-            ("RETEZOVEJ MAIL", 80, 13.0, 1.00, 2.00),
+            ("LOADING: 99%", 80, 8.0, 0.95, 2.00),
+            ("CHAIN MAIL", 80, 13.0, 1.00, 2.00),
             ("AIMBOT.EXE", 100, 42.0, 1.80, 3.25),
-            ("ZIP BOMBA", 100, 38.0, 2.00, 2.50),
-            ("BASS BOOST 200 %", 80, 10.0, 0.85, 1.75),
+            ("ZIP BOMB", 100, 38.0, 2.00, 2.50),
+            ("BASS BOOST 200%", 80, 10.0, 0.85, 1.75),
             ("CTRL+Z", 80, 9.0, 1.00, 1.75),
-            ("AFK FARMA", 100, 4.0, 1.20, 1.25),
-            ("ZRUSIT PREMIUM", 100, 10.0, 1.00, 2.00),
+            ("AFK FARM", 100, 4.0, 1.20, 1.25),
+            ("CANCEL PREMIUM", 100, 10.0, 1.00, 2.00),
             ("ALT+F4", 240, 45.0, 1.50, 2.00),
             ("SKILL ISSUE.", 200, 32.0, 1.20, 2.00),
-            ("PRIHLAS SE ZNOVU", 240, 12.0, 1.25, 2.00),
-            ("RGB PRIDAVA FPS", 200, 14.0, 0.90, 1.75),
-            ("TEZAR V PROHLIZECI", 160, 6.0, 1.10, 1.50),
+            ("LOG IN AGAIN", 240, 12.0, 1.25, 2.00),
+            ("RGB BOOSTS FPS", 200, 14.0, 0.90, 1.75),
+            ("BROWSER MINER", 160, 6.0, 1.10, 1.50),
             ("DESYNC", 200, 16.0, 1.00, 2.00),
             ("SCRIPT KIDDIE", 200, 18.0, 0.85, 2.25),
-            ("MOD NA POWERTRIPU", 200, 15.0, 0.95, 2.25),
-            ("VRATIT ODESILATELI", 240, 16.0, 1.30, 2.25),
+            ("MOD ON A POWER TRIP", 200, 15.0, 0.95, 2.25),
+            ("RETURN TO SENDER", 240, 16.0, 1.30, 2.25),
             ("SUDO BAN", 240, 24.0, 0.90, 2.00),
         ];
         assert_eq!(crate::constants::ALL_TOWERS.len(), expected.len());
@@ -153,6 +153,7 @@ mod tests {
         {
             assert_eq!(*actual, name);
             let def = get_tower_def(*kind, 1);
+            assert_eq!(*actual, def.name.to_uppercase());
             assert_eq!(def.gold, cost);
             assert!((def.dmg_min - damage).abs() < 0.001);
             assert!((def.interval - interval).abs() < 0.001);
@@ -168,7 +169,7 @@ mod tests {
         assert!((upgraded.dmg_min - base.dmg_min * 1.35).abs() < 0.001);
         assert!((upgraded.dmg_max - base.dmg_max * 1.35).abs() < 0.001);
         assert!((upgraded.interval - base.interval * 0.96).abs() < 0.001);
-        assert!((upgraded.range - base.range).abs() < 0.001);
+        assert!((upgraded.range - base.range * 1.06).abs() < 0.001); // upgrade trochu zvetsi i dosah
     }
 
     #[test]
@@ -186,7 +187,7 @@ mod tests {
         let d = get_tower_def(crate::special::BRAMBOROMET, 7);
         assert!((d.dmg_min - 90.0).abs() < 0.001);
         assert!((d.interval - 0.90).abs() < 0.001);
-        assert!((d.range - 2.30 * crate::constants::CELL).abs() < 0.01);
+        assert!((d.range - 2.72 * crate::constants::CELL).abs() < 0.01);
     }
 
     #[test]

@@ -296,6 +296,7 @@ pub fn sell_tower_input(
 pub fn selling_system(
     mut commands: Commands,
     time: Res<Time>,
+    paused: Res<WavePaused>,
     mut sides: ResMut<Sides>,
     mut selected_cell: ResMut<SelectedCell>,
     mut q_selling: Query<(Entity, &Tower, &mut Selling, &Children)>,
@@ -303,6 +304,7 @@ pub fn selling_system(
     mode: Res<GameMode>,
     round: Res<RoundState>,
 ) {
+    if paused.0 { return; }
     for (ent, tower, mut selling, children) in q_selling.iter_mut() {
         selling.timer.tick(time.delta());
         if selling.timer.finished() || mode.is_test() { // v testu se vez rozbije hned
@@ -367,6 +369,7 @@ pub fn build_choice_display_system(
     view: Res<ViewSide>,
     held: Res<HeldBuilding>,
     panels: Res<PanelsOpen>,
+    sides: Res<Sides>,
     towers: Query<&Tower>,
     mut panel: Query<&mut Node, With<BuildTowerPanel>>,
     mut choices: Query<(&BuildTowerButton, &mut BackgroundColor), Without<BuildTowerPanel>>,
@@ -378,9 +381,14 @@ pub fn build_choice_display_system(
     for mut node in &mut panel {
         node.display = if show { Display::Flex } else { Display::None };
     }
+    // na co mam gold (a diamant u Special), to sviti barvou veze; na co nemam, je tmave
+    let st = sides.get(Side::Player);
     for (choice, mut color) in &mut choices {
+        let affordable = st.gold >= tower_build_cost(choice.0) && st.diamonds >= tower_diamond_cost(choice.0);
         color.0 = if held.0 == Some(choice.0) {
             Color::srgb(0.55, 0.43, 0.12)
+        } else if affordable {
+            get_tower_def(choice.0, 1).color
         } else {
             Color::srgb(0.18, 0.18, 0.2)
         };
@@ -506,7 +514,7 @@ pub fn sell_confirm_ui_system(
     let show = tower.is_some();
     for mut n in q_root.iter_mut() { let d = if show { Display::Flex } else { Display::None }; if n.display != d { n.display = d; } }
     let Some((e, t)) = tower else { return; };
-    let name = crate::constants::ALL_TOWERS.iter().find(|x| x.0 == t.kind).map_or("?", |x| x.1);
+    let name = get_tower_def(t.kind, t.level).name.to_uppercase();
     let s = if mode.is_test() { format!("Rozbit {} R{}?", name, t.level) } else { format!("Prodat {} R{} za +{}G?", name, t.level, sell_price(t.invested, round.phase)) };
     for mut txt in q_text.iter_mut() { if txt.0 != s { txt.0 = s.clone(); } }
     if q_yes.iter().any(|i| *i == Interaction::Pressed) {
@@ -591,14 +599,19 @@ pub fn range_rings_system(
     let mut ring: Option<(Vec2, f32)> = None; // (stred, polomer)
     let mut ring_kind: u8 = 0;
     let mut next: Option<f32> = None;          // polomer po upgradu
-    if let Some(kind) = held.0 {
-        if let Some((r, c)) = hover.0 { ring = Some((grid_to_world(Side::Player, r, c), get_tower_def(kind, 1).range)); }
-    } else if let Some((r, c)) = selected_cell.0 {
+    // vybrana vez ma prednost: kliknuti na vez ukaze jeji dosah, i kdyz zrovna drzim budovu na stavbu
+    if let Some((r, c)) = selected_cell.0 {
         if let Some((tower, tf)) = q_towers.iter().find(|(t, _)| t.side == Side::Player && t.row == r && t.col == c) {
             ring = Some((tf.translation.truncate(), tower.range));
             ring_kind = tower.kind;
             let hovering_up = q_up_btn.iter().any(|i| *i != Interaction::None);
             if hovering_up && tower.level < crate::constants::tower_rank_cap(tower.kind) { next = Some(get_tower_def(tower.kind, tower.level + 1).range); }
+        }
+    }
+    // zadna vez vybrana: pri drzeni budovy ukaz dosah na policku pod kurzorem
+    if ring.is_none() {
+        if let Some(kind) = held.0 {
+            if let Some((r, c)) = hover.0 { ring = Some((grid_to_world(Side::Player, r, c), get_tower_def(kind, 1).range)); }
         }
     }
     for (mut tf, mut vis, mat) in q_ring.iter_mut() {

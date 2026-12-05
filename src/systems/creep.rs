@@ -576,6 +576,10 @@ pub fn despawn_dead_and_count(
     let now = time.elapsed_secs();
     for (e, tf, hp, max_hp, creep, &side, sent, death_explosion, copies, boss) in q_creeps.iter() {
         let pos = tf.translation.truncate();
+        if over.0.is_some() && hp.0 <= 0.0 {
+            commands.entity(e).despawn_recursive();
+            continue;
+        }
         if hp.0 <= 0.0 {
             commands.entity(e).despawn_recursive();
             if let Some(blast) = death_explosion { blasts.push((e, side, pos, blast.damage, blast.radius)); }
@@ -599,6 +603,13 @@ pub fn despawn_dead_and_count(
             commands.entity(e).despawn_recursive();
             if over.0.is_some() || mode.is_test() { continue; } // po konci zapasu / v testu se uz nic nepocita
             let (loser, winner) = (side, side.other());
+            if stats.first_leak.is_none() {
+                stats.first_leak = Some(crate::resources::LeakRecord {
+                    wave: wave.0,
+                    side: loser,
+                    game_seconds: time.elapsed_secs(),
+                });
+            }
             stats.leaks[loser.idx()] += 1;
             if stats.sudden_death {
                 over.0 = Some(winner);
@@ -697,14 +708,7 @@ pub fn send_unit_system(
 ) {
     for t in touches.iter() { *moved += t.delta().length(); }
     for (interaction, item) in q_items.iter() {
-        let mut kind: Option<u8> = None;
-        if *interaction == Interaction::Pressed {
-            *pressed = Some(item.0);
-            *moved = 0.0;
-        } else if *pressed == Some(item.0) {
-            *pressed = None;
-            if *moved <= TAP_MOVE_MAX { kind = Some(item.0); }
-        }
+        let kind = send_item_tap(*interaction, item.0, &mut pressed, &mut moved);
         let Some(kind) = kind else { continue; };
         if over.0.is_some() { continue; }
         // v testu kdykoli, bez limitu a na vlastni lajnu (zkouseni vezi)
@@ -720,6 +724,17 @@ pub fn send_unit_system(
         send_unit(&mut commands, &assets, &mut meshes, &mut materials, &asset_server, &mut sides, &mut stats, Side::Player, Side::Bot, kind, wave.0);
         println!("Odeslana jednotka {} za {}G, income {:.0} / tick", def.name, def.cost, sides.get(Side::Player).income.amount);
     }
+}
+
+fn send_item_tap(interaction: Interaction, item: u8, pressed: &mut Option<u8>, moved: &mut f32) -> Option<u8> {
+    if interaction == Interaction::Pressed {
+        *pressed = Some(item);
+        *moved = 0.0;
+        return None;
+    }
+    if *pressed != Some(item) { return None; }
+    *pressed = None;
+    if interaction == Interaction::Hovered && *moved <= TAP_MOVE_MAX { Some(item) } else { None }
 }
 
 // === ZELENE KOLECKO KOLEM LECENEHO CREEPA (pool, zadny spawn/despawn za behu) ===
@@ -898,9 +913,11 @@ pub fn shoot_back_system(
 pub fn tower_slow_system(
     mut commands: Commands,
     time: Res<Time>,
+    paused: Res<WavePaused>,
     overlays: Query<(), With<FrostOverlay>>,
     mut q: Query<(Entity, &mut TowerSlow, Option<&Children>)>,
 ) {
+    if paused.0 { return; }
     for (e, mut s, children) in q.iter_mut() {
         s.timer.tick(time.delta());
         if s.timer.finished() {
@@ -1073,7 +1090,8 @@ pub fn tower_aura_system(
                 support_dmg = support_dmg.max(if support.level >= 3 { 0.20 } else { 0.12 * crate::special::special_ability_multiplier(support.level) });
                 support_rate = support_rate.max(if support.level >= 3 { 0.08 } else { 0.0 });
             }
-            if support.kind == crate::special::NERFKA
+            if tower.kind == crate::special::NERFKA
+                && support.kind == crate::special::NERFKA
                 && support.row.abs_diff(tower.row) <= 1
                 && support.col.abs_diff(tower.col) <= 1
             {
@@ -1097,6 +1115,7 @@ pub fn tower_aura_system(
 // CHEAT (jen pro testovani): stisknuti pricte +50 do income (gold za tik 7 s)
 const CHEAT_INCOME: f32 = 50.0;
 pub fn cheat_button_system(mut sides: ResMut<Sides>, q: Query<&Interaction, (Changed<Interaction>, With<CheatButton>)>) {
+    if !crate::dev_cheat_enabled() { return; }
     for i in q.iter() {
         if *i == Interaction::Pressed { sides.get_mut(Side::Player).income.amount += CHEAT_INCOME; }
     }
@@ -1111,9 +1130,10 @@ pub fn income_system(
 ) {
     // income dostavaji obe strany, kazda podle sveho
     for st in sides.0.iter_mut() {
+        if paused.0 { continue; }
         let boosted = st.gold_boost_timer > 0.0;
         st.gold_boost_timer = (st.gold_boost_timer - time.delta_secs()).max(0.0);
-        if !paused.0 && st.income.timer.tick(time.delta()).just_finished() {
+        if st.income.timer.tick(time.delta()).just_finished() {
             // base + sendy, bez capu (Tezar v prohlizeci R3 docasne zdvoji)
             let multiplier = if boosted { 2 } else { 1 };
             st.gold += gdd::tick_income(st.income.amount as i32) * multiplier;
@@ -1149,6 +1169,463 @@ pub fn test_mode_system(
 mod tests {
     use super::*;
 
+    fn round_test_app(wave: u32, elapsed: f32) -> App {
+        let mut app = App::new();
+        app.add_plugins(MinimalPlugins)
+            .add_plugins(AssetPlugin::default())
+            .init_asset::<Mesh>()
+            .init_asset::<ColorMaterial>()
+            .insert_resource(RoundState {
+                phase: RoundPhase::Running,
+                timer: Timer::from_seconds(1.0, TimerMode::Once),
+                elapsed,
+            })
+            .insert_resource(WaveCount(wave))
+            .insert_resource(WavePaused(false))
+            .insert_resource(Sides::default())
+            .insert_resource(MatchStats::default())
+            .insert_resource(MatchOver::default())
+            .insert_resource(GameMode::VsBot)
+            .insert_resource(CreepAssets {
+                unit_circle: Handle::default(),
+                slow_mat: Handle::default(),
+                shadow_mesh: Handle::default(),
+            })
+            .add_systems(Update, (round_system, despawn_dead_and_count).chain());
+        app
+    }
+
+    fn outcome_test_app(wave: u32) -> App {
+        let mut app = App::new();
+        app.add_plugins(MinimalPlugins)
+            .add_plugins(AssetPlugin::default())
+            .init_asset::<Mesh>()
+            .init_asset::<ColorMaterial>()
+            .insert_resource(WaveCount(wave))
+            .insert_resource(Sides::default())
+            .insert_resource(MatchStats::default())
+            .insert_resource(MatchOver::default())
+            .insert_resource(GameMode::VsBot)
+            .insert_resource(CreepAssets {
+                unit_circle: Handle::default(),
+                slow_mat: Handle::default(),
+                shadow_mesh: Handle::default(),
+            })
+            .add_systems(Update, despawn_dead_and_count);
+        app
+    }
+
+    fn test_creep() -> Creep {
+        Creep {
+            is_boss: false,
+            is_mega: false,
+            max_hp_reductions: 0,
+            base_radius: 10.0,
+            speed_mul: 1.0,
+            leak_cost: 1,
+            kill_gold: 1,
+        }
+    }
+
+    #[test]
+    fn round_waits_for_both_lanes_but_not_sent_units_and_rewards_once() {
+        let mut app = round_test_app(1, 2.0);
+        let player_creep = app
+            .world_mut()
+            .spawn((test_creep(), Side::Player))
+            .id();
+        let bot_creep = app.world_mut().spawn((test_creep(), Side::Bot)).id();
+        app.world_mut()
+            .spawn((test_creep(), Side::Player, SentUnit));
+
+        app.update();
+        assert_eq!(
+            app.world().resource::<RoundState>().phase,
+            RoundPhase::Running
+        );
+        app.world_mut().despawn(player_creep);
+        app.update();
+        assert_eq!(
+            app.world().resource::<RoundState>().phase,
+            RoundPhase::Running
+        );
+        app.world_mut().despawn(bot_creep);
+        app.update();
+
+        assert_eq!(
+            app.world().resource::<RoundState>().phase,
+            RoundPhase::Pause
+        );
+        let reward = wave_def(1).reward;
+        assert_eq!(
+            app.world().resource::<Sides>().get(Side::Player).gold,
+            crate::constants::START_GOLD + reward
+        );
+        assert_eq!(
+            app.world().resource::<Sides>().get(Side::Bot).gold,
+            crate::constants::START_GOLD + reward
+        );
+        app.update();
+        assert_eq!(
+            app.world().resource::<Sides>().get(Side::Player).gold,
+            crate::constants::START_GOLD + reward
+        );
+    }
+
+    #[test]
+    fn round_clocks_do_not_advance_during_game_pause() {
+        let mut app = round_test_app(1, 0.0);
+        app.insert_resource(bevy::time::TimeUpdateStrategy::ManualDuration(
+            std::time::Duration::from_secs(2),
+        ));
+        app.world_mut().resource_mut::<WavePaused>().0 = true;
+        {
+            let mut round = app.world_mut().resource_mut::<RoundState>();
+            round.phase = RoundPhase::Pause;
+            round.timer = Timer::from_seconds(5.0, TimerMode::Once);
+        }
+
+        app.update();
+        app.world_mut().resource_mut::<RoundState>().timer =
+            Timer::from_seconds(5.0, TimerMode::Once);
+        app.update();
+
+        let round = app.world().resource::<RoundState>();
+        assert_eq!(round.phase, RoundPhase::Pause);
+        assert_eq!(round.timer.remaining_secs(), 5.0);
+
+        {
+            let mut round = app.world_mut().resource_mut::<RoundState>();
+            round.phase = RoundPhase::Running;
+            round.elapsed = 3.0;
+        }
+
+        app.update();
+
+        let round = app.world().resource::<RoundState>();
+        assert_eq!(round.phase, RoundPhase::Running);
+        assert_eq!(round.elapsed, 3.0);
+    }
+
+    #[test]
+    fn timed_out_survivor_holds_next_wave_and_leaks_using_current_wave_rules() {
+        let mut app = round_test_app(25, ROUND_MAX_SECS);
+        let survivor = app
+            .world_mut()
+            .spawn((
+                Transform::from_xyz(0.0, LANE_Y + LANE_H / 2.0 + SPAWN_ABOVE, 0.0),
+                Health(100.0),
+                MaxHealth(100.0),
+                test_creep(),
+                Side::Player,
+            ))
+            .id();
+
+        app.update();
+
+        assert_eq!(
+            app.world().resource::<RoundState>().phase,
+            RoundPhase::Pause
+        );
+        assert!(app.world().get_entity(survivor).is_ok());
+
+        app.world_mut().resource_mut::<WaveCount>().0 = 26;
+        let mut round = app.world_mut().resource_mut::<RoundState>();
+        round.phase = RoundPhase::Running;
+        round.elapsed = 2.0;
+        drop(round);
+        app.world_mut().get_mut::<Transform>(survivor).unwrap().translation.y =
+            LANE_Y - LANE_H / 2.0 - 20.0;
+
+        app.update();
+
+        assert_eq!(
+            app.world().resource::<RoundState>().phase,
+            RoundPhase::Running
+        );
+        let (lost, gained) = gdd::leak_lives(1, 26);
+        let sides = app.world().resource::<Sides>();
+        assert_eq!(
+            sides.get(Side::Player).lives,
+            crate::constants::START_LIVES - lost
+        );
+        assert_eq!(
+            sides.get(Side::Bot).lives,
+            (crate::constants::START_LIVES + gained).min(crate::constants::TOTAL_LIVES)
+        );
+        let first = app.world().resource::<MatchStats>().first_leak.unwrap();
+        assert_eq!(first.wave, 26);
+        assert_eq!(first.side, Side::Player);
+
+        app.update();
+        assert_eq!(
+            app.world().resource::<RoundState>().phase,
+            RoundPhase::Pause
+        );
+    }
+
+    #[test]
+    fn killing_a_wave_boss_rewards_its_lane_once_not_a_sent_miniboss() {
+        let mut app = outcome_test_app(5);
+        let mut boss = test_creep();
+        boss.is_boss = true;
+        boss.kill_gold = gdd::BOSS_KILL_GOLD;
+        app.world_mut().spawn((
+            Transform::default(),
+            Health(0.0),
+            MaxHealth(100.0),
+            boss,
+            Side::Player,
+            Boss {
+                kind: BossKind::Ucitel,
+                a: Timer::from_seconds(1.0, TimerMode::Repeating),
+                b: Timer::from_seconds(1.0, TimerMode::Repeating),
+                phase: 1,
+                guard_left: 0.0,
+            },
+        ));
+        app.world_mut().spawn((
+            Transform::default(),
+            Health(0.0),
+            MaxHealth(100.0),
+            test_creep(),
+            Side::Player,
+            SentUnit,
+        ));
+
+        app.update();
+        let sides = app.world().resource::<Sides>();
+        assert_eq!(
+            sides.get(Side::Player).gold,
+            crate::constants::START_GOLD + gdd::BOSS_KILL_GOLD
+        );
+        assert_eq!(sides.get(Side::Player).diamonds, 1);
+        assert_eq!(sides.get(Side::Bot).diamonds, 0);
+
+        app.update();
+        assert_eq!(app.world().resource::<Sides>().get(Side::Player).diamonds, 1);
+    }
+
+    #[test]
+    fn leaking_a_wave_boss_rewards_the_opponent() {
+        let mut app = outcome_test_app(5);
+        let mut boss = test_creep();
+        boss.is_boss = true;
+        app.world_mut().spawn((
+            Transform::from_xyz(0.0, LANE_Y - LANE_H / 2.0 - 20.0, 0.0),
+            Health(100.0),
+            MaxHealth(100.0),
+            boss,
+            Side::Player,
+            Boss {
+                kind: BossKind::Ucitel,
+                a: Timer::from_seconds(1.0, TimerMode::Repeating),
+                b: Timer::from_seconds(1.0, TimerMode::Repeating),
+                phase: 1,
+                guard_left: 0.0,
+            },
+        ));
+
+        app.update();
+
+        let sides = app.world().resource::<Sides>();
+        assert_eq!(sides.get(Side::Player).diamonds, 0);
+        assert_eq!(sides.get(Side::Bot).diamonds, 1);
+    }
+
+    #[test]
+    fn first_leak_records_its_wave_and_lane() {
+        let mut app = outcome_test_app(26);
+        app.world_mut().spawn((
+            Transform::from_xyz(0.0, LANE_Y - LANE_H / 2.0 - 20.0, 0.0),
+            Health(100.0),
+            MaxHealth(100.0),
+            test_creep(),
+            Side::Player,
+        ));
+
+        app.update();
+
+        let first = app.world().resource::<MatchStats>().first_leak.unwrap();
+        assert_eq!(first.wave, 26);
+        assert_eq!(first.side, Side::Player);
+    }
+
+    #[test]
+    fn tied_last_wave_enters_sudden_death_and_a_leak_ends_it() {
+        let mut app = round_test_app(gdd::LAST_WAVE, 2.0);
+        app.update();
+        assert!(app.world().resource::<MatchStats>().sudden_death);
+        assert_eq!(app.world().resource::<MatchOver>().0, None);
+
+        app.world_mut().spawn((
+            Transform::from_xyz(0.0, LANE_Y - LANE_H / 2.0 - 20.0, 0.0),
+            Health(100.0),
+            MaxHealth(100.0),
+            test_creep(),
+            Side::Player,
+        ));
+        app.update();
+
+        assert_eq!(app.world().resource::<MatchOver>().0, Some(Side::Bot));
+    }
+
+    #[test]
+    fn simultaneous_leaks_only_process_one_event_and_later_leaks_cannot_change_winner() {
+        let mut app = outcome_test_app(10);
+        app.world_mut().resource_mut::<Sides>().get_mut(Side::Player).lives = 1;
+        app.world_mut().resource_mut::<Sides>().get_mut(Side::Bot).lives = 1;
+        for side in Side::ALL {
+            app.world_mut().spawn((
+                Transform::from_xyz(0.0, LANE_Y - LANE_H / 2.0 - 20.0, 0.0),
+                Health(100.0),
+                MaxHealth(100.0),
+                test_creep(),
+                side,
+            ));
+        }
+
+        app.update();
+
+        let winner = app.world().resource::<MatchOver>().0.unwrap();
+        assert_eq!(app.world().resource::<MatchStats>().leaks.iter().sum::<u32>(), 1);
+        assert_eq!(app.world().resource::<Sides>().get(winner.other()).lives, 0);
+
+        app.world_mut().spawn((
+            Transform::from_xyz(0.0, LANE_Y - LANE_H / 2.0 - 20.0, 0.0),
+            Health(100.0),
+            MaxHealth(100.0),
+            test_creep(),
+            winner,
+        ));
+        app.update();
+
+        assert_eq!(app.world().resource::<MatchOver>().0, Some(winner));
+        assert_eq!(app.world().resource::<MatchStats>().leaks.iter().sum::<u32>(), 1);
+    }
+
+    #[test]
+    fn a_delayed_boss_death_after_match_over_gives_no_reward() {
+        let mut app = outcome_test_app(5);
+        app.world_mut().resource_mut::<MatchOver>().0 = Some(Side::Bot);
+        let mut boss = test_creep();
+        boss.is_boss = true;
+        app.world_mut().spawn((
+            Transform::default(),
+            Health(0.0),
+            MaxHealth(100.0),
+            boss,
+            Side::Player,
+            Boss {
+                kind: BossKind::Ucitel,
+                a: Timer::from_seconds(1.0, TimerMode::Repeating),
+                b: Timer::from_seconds(1.0, TimerMode::Repeating),
+                phase: 1,
+                guard_left: 0.0,
+            },
+        ));
+
+        app.update();
+
+        let sides = app.world().resource::<Sides>();
+        assert_eq!(sides.get(Side::Player).gold, crate::constants::START_GOLD);
+        assert_eq!(sides.get(Side::Player).diamonds, 0);
+        assert_eq!(app.world().resource::<MatchOver>().0, Some(Side::Bot));
+    }
+
+    #[test]
+    fn canceled_send_touch_does_not_activate_the_item() {
+        let mut pressed = None;
+        let mut moved = 0.0;
+        assert_eq!(
+            send_item_tap(Interaction::Pressed, 4, &mut pressed, &mut moved),
+            None
+        );
+        assert_eq!(
+            send_item_tap(Interaction::None, 4, &mut pressed, &mut moved),
+            None
+        );
+        assert_eq!(pressed, None);
+    }
+
+    #[test]
+    fn send_item_tap_activates_once_only_when_released_over_item() {
+        let mut pressed = None;
+        let mut moved = 0.0;
+        assert_eq!(
+            send_item_tap(Interaction::Pressed, 4, &mut pressed, &mut moved),
+            None
+        );
+        assert_eq!(
+            send_item_tap(Interaction::Hovered, 4, &mut pressed, &mut moved),
+            Some(4)
+        );
+        assert_eq!(
+            send_item_tap(Interaction::Hovered, 4, &mut pressed, &mut moved),
+            None
+        );
+    }
+
+    #[test]
+    fn dragging_send_item_beyond_tap_threshold_does_not_activate() {
+        let mut pressed = None;
+        let mut moved = 0.0;
+        send_item_tap(Interaction::Pressed, 4, &mut pressed, &mut moved);
+        moved = TAP_MOVE_MAX + 1.0;
+        assert_eq!(
+            send_item_tap(Interaction::Hovered, 4, &mut pressed, &mut moved),
+            None
+        );
+    }
+
+    #[test]
+    fn browser_miner_bonus_and_income_pause_during_game_pause() {
+        let mut sides = Sides::default();
+        let player = sides.get_mut(Side::Player);
+        player.gold = 123;
+        player.gold_boost_timer = 4.0;
+        player.income.timer = Timer::from_seconds(1.0, TimerMode::Repeating);
+
+        let mut app = App::new();
+        app.insert_resource(Time::<()>::default())
+            .insert_resource(WavePaused(true))
+            .insert_resource(sides)
+            .add_systems(Update, income_system);
+        app.world_mut()
+            .resource_mut::<Time>()
+            .advance_by(std::time::Duration::from_secs(2));
+
+        app.update();
+
+        let player = app.world().resource::<Sides>().get(Side::Player);
+        assert_eq!(player.gold, 123);
+        assert_eq!(player.gold_boost_timer, 4.0);
+        assert_eq!(player.income.timer.remaining_secs(), 1.0);
+    }
+
+    #[test]
+    fn stun_duration_does_not_decrease_during_game_pause() {
+        let mut app = App::new();
+        app.insert_resource(Time::<()>::default())
+            .insert_resource(WavePaused(true))
+            .insert_resource(crate::resources::DamageNumberPool::default())
+            .add_systems(Update, crate::systems::debuff::update_debuffs);
+        let entity = app
+            .world_mut()
+            .spawn(crate::components::StunDebuff {
+                timer: Timer::from_seconds(5.0, TimerMode::Once),
+            })
+            .id();
+        app.world_mut()
+            .resource_mut::<Time>()
+            .advance_by(std::time::Duration::from_secs(2));
+
+        app.update();
+
+        let stun = app.world().get::<crate::components::StunDebuff>(entity).unwrap();
+        assert_eq!(stun.timer.remaining_secs(), 5.0);
+    }
+
     #[test]
     fn pepa_finds_the_towers_that_wall_off_the_lane() {
         let mut blocked = [[false; COLS]; ROWS];
@@ -1175,5 +1652,81 @@ mod tests {
         assert_eq!(decide_after_last_wave(&sides, &stats), Some(Side::Bot));
         stats.last_boss_kill = [None, None];
         assert_eq!(decide_after_last_wave(&sides, &stats), None); // uplna shoda -> sudden death
+    }
+
+    #[test]
+    fn clicker_farms_only_buff_adjacent_clicker_farms_without_self_buff() {
+        fn tower(kind: u8, row: usize, col: usize) -> Tower {
+            Tower {
+                side: Side::Player,
+                damage_min: 1.0,
+                damage_max: 1.0,
+                range: 1.0,
+                fire_rate: 1.0,
+                cooldown: 0.0,
+                kind,
+                col,
+                row,
+                level: 1,
+                splash: 0.0,
+                slow_per_hit: 0.0,
+                slow_max: 0.0,
+                push_chance: 0.0,
+                push_dist: 0.0,
+                dot_dps: 0.0,
+                dot_duration: 0.0,
+                chain_targets: 0,
+                hit_count: 0,
+                last_ability_wave: 0,
+                dj_drop_timer: 0.0,
+                invested: 0,
+            }
+        }
+
+        let mut app = App::new();
+        app.add_plugins(MinimalPlugins)
+            .insert_resource(WavePaused(false))
+            .add_systems(Update, tower_aura_system);
+
+        let first_farm = app
+            .world_mut()
+            .spawn((
+                Transform::from_xyz(3.0, 3.0, 0.0),
+                tower(crate::special::NERFKA, 3, 3),
+                TowerMods::default(),
+            ))
+            .id();
+        let second_farm = app
+            .world_mut()
+            .spawn((
+                Transform::from_xyz(4.0, 3.0, 0.0),
+                tower(crate::special::NERFKA, 3, 4),
+                TowerMods::default(),
+            ))
+            .id();
+        let aimbot = app
+            .world_mut()
+            .spawn((
+                Transform::from_xyz(5.0, 3.0, 0.0),
+                tower(crate::special::SNIPER, 3, 5),
+                TowerMods::default(),
+            ))
+            .id();
+        let isolated_farm = app
+            .world_mut()
+            .spawn((
+                Transform::from_xyz(8.0, 8.0, 0.0),
+                tower(crate::special::NERFKA, 8, 8),
+                TowerMods::default(),
+            ))
+            .id();
+
+        app.update();
+
+        let rate_of = |entity| app.world().get::<TowerMods>(entity).unwrap().rate_mul;
+        assert!((rate_of(first_farm) - 1.05).abs() < 0.001);
+        assert!((rate_of(second_farm) - 1.05).abs() < 0.001);
+        assert!((rate_of(aimbot) - 1.0).abs() < 0.001);
+        assert!((rate_of(isolated_farm) - 1.0).abs() < 0.001);
     }
 }

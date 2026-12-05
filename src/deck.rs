@@ -29,7 +29,7 @@ pub fn deck_is_complete(deck: &[u8]) -> bool {
 
 // popis veze pro vyber balicku: co dela + cisla na R1 a R7
 fn deck_info(kind: u8) -> String {
-    let name = ALL_TOWERS.iter().find(|t| t.0 == kind).map_or("?", |t| t.1);
+    let name = get_tower_def(kind, 1).name.to_uppercase();
     let mut s = format!("{}\n{}", name, crate::special::describe(kind, 1));
     let max_rank = crate::constants::tower_rank_cap(kind);
     for rank in [1u32, max_rank] {
@@ -42,6 +42,28 @@ fn deck_info(kind: u8) -> String {
         }
     }
     s
+}
+
+// jedno tlacitko veze v nabidce balicku (ikona nebo barevny ctverecek + nazev)
+fn deck_tower_button(p: &mut ChildBuilder, asset_server: &AssetServer, kind: u8) {
+    let def = get_tower_def(kind, 1);
+    p.spawn((
+        Button,
+        Node { width: Val::Px(84.0), height: Val::Px(80.0), flex_direction: FlexDirection::Column, justify_content: JustifyContent::Center, align_items: AlignItems::Center, row_gap: Val::Px(4.0), border: UiRect::all(Val::Px(3.0)), ..default() },
+        BackgroundColor(Color::srgb(0.18, 0.18, 0.2)),
+        BorderColor(Color::NONE),
+        DeckTowerButton(kind),
+    )).with_children(|b| {
+        match tower_icon_path(kind) {
+            Some(path) => { b.spawn((ImageNode::new(asset_server.load(path)), Node { width: Val::Px(40.0), height: Val::Px(40.0), ..default() })); }
+            None => {
+                b.spawn((Node { width: Val::Px(36.0), height: Val::Px(36.0), justify_content: JustifyContent::Center, align_items: AlignItems::Center, ..default() }, BackgroundColor(def.color))).with_children(|sq| {
+                    sq.spawn((Text::new(crate::constants::tower_tag(kind)), TextFont { font_size: 11.0, ..default() }, TextColor(Color::BLACK)));
+                });
+            }
+        }
+        b.spawn((Text::new(def.name.to_uppercase()), TextFont { font_size: 10.0, ..default() }, TextColor(Color::WHITE)));
+    });
 }
 
 pub fn spawn_deck_screen(mut commands: Commands, asset_server: Res<AssetServer>) {
@@ -60,34 +82,29 @@ pub fn spawn_deck_screen(mut commands: Commands, asset_server: Res<AssetServer>)
     )).with_children(|p| {
         p.spawn((Text::new("BALICEK"), TextFont { font_size: 36.0, ..default() }, TextColor(Color::srgb(1.0, 0.85, 0.2))));
         p.spawn((Text::new(format!("Vyber {} Basic + {} Special", crate::constants::DECK_BASIC_SIZE, crate::constants::DECK_SPECIAL_SIZE)), TextFont { font_size: 16.0, ..default() }, TextColor(Color::WHITE), DeckCounterText));
-        // mrizka vezi (zalamuje se podle sirky obrazovky)
+        // dve skupiny vezi: Basic a Special maji vlastni nadpis i radek (zalamuje se podle sirky obrazovky)
         p.spawn(Node {
-            flex_direction: FlexDirection::Row,
-            flex_wrap: FlexWrap::Wrap,
-            justify_content: JustifyContent::Center,
-            column_gap: Val::Px(10.0),
-            row_gap: Val::Px(10.0),
-            max_width: Val::Px(470.0),
+            flex_direction: FlexDirection::Column,
+            align_items: AlignItems::Center,
+            row_gap: Val::Px(6.0),
             ..default()
-        }).with_children(|g| {
-            for (kind, name) in ALL_TOWERS {
-                let def = get_tower_def(kind, 1);
-                g.spawn((
-                    Button,
-                    Node { width: Val::Px(84.0), height: Val::Px(80.0), flex_direction: FlexDirection::Column, justify_content: JustifyContent::Center, align_items: AlignItems::Center, row_gap: Val::Px(4.0), border: UiRect::all(Val::Px(3.0)), ..default() },
-                    BackgroundColor(Color::srgb(0.18, 0.18, 0.2)),
-                    BorderColor(Color::NONE),
-                    DeckTowerButton(kind),
-                )).with_children(|b| {
-                    match tower_icon_path(kind) {
-                        Some(path) => { b.spawn((ImageNode::new(asset_server.load(path)), Node { width: Val::Px(40.0), height: Val::Px(40.0), ..default() })); }
-                        None => {
-                            b.spawn((Node { width: Val::Px(36.0), height: Val::Px(36.0), justify_content: JustifyContent::Center, align_items: AlignItems::Center, ..default() }, BackgroundColor(def.color))).with_children(|sq| {
-                                sq.spawn((Text::new(crate::constants::tower_tag(kind)), TextFont { font_size: 11.0, ..default() }, TextColor(Color::BLACK)));
-                            });
-                        }
-                    }
-                    b.spawn((Text::new(name), TextFont { font_size: 10.0, ..default() }, TextColor(Color::WHITE)));
+        }).with_children(|sections| {
+            let basic_count = crate::constants::BASIC_TOWER_COUNT as u8;
+            for (title, color, kinds) in [
+                ("BASIC", Color::srgb(0.55, 0.8, 1.0), 1..=basic_count),
+                ("SPECIAL", Color::srgb(1.0, 0.85, 0.2), (basic_count + 1)..=ALL_TOWERS.len() as u8),
+            ] {
+                sections.spawn((Text::new(title), TextFont { font_size: 14.0, ..default() }, TextColor(color)));
+                sections.spawn(Node {
+                    flex_direction: FlexDirection::Row,
+                    flex_wrap: FlexWrap::Wrap,
+                    justify_content: JustifyContent::Center,
+                    column_gap: Val::Px(10.0),
+                    row_gap: Val::Px(10.0),
+                    max_width: Val::Px(470.0),
+                    ..default()
+                }).with_children(|g| {
+                    for kind in kinds { deck_tower_button(g, &asset_server, kind); }
                 });
             }
         });
@@ -183,6 +200,6 @@ mod tests {
         let info = deck_info(crate::special::DOGE_MINER);
         assert!(info.contains("R3:"));
         assert!(!info.contains("R7:"));
-        assert!(info.contains("zdvoji gold"));
+        assert!(info.contains("doubles gold gains"));
     }
 }

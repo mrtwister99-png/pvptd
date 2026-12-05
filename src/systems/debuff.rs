@@ -1,7 +1,7 @@
 use bevy::prelude::*;
 use crate::components::{SlowDebuff, StunDebuff, BurnDebuff, PoisonDebuff, DamageNumber, Health};
 use rand::Rng;
-use crate::resources::DamageNumberPool;
+use crate::resources::{DamageNumberPool, WavePaused};
 
 pub fn update_debuffs(
     mut commands: Commands,
@@ -15,7 +15,9 @@ pub fn update_debuffs(
         Query<(Entity, &Transform, &mut PoisonDebuff, &mut Health, Option<&crate::components::DmgTarget>)>,
     )>,
     bosses: Query<(), With<crate::components::Boss>>,
+    paused: Res<WavePaused>,
 ) {
+    if paused.0 { return; }
     // GDD 5: bossove maji o 50 % kratsi crowd control -> jejich slow a stun dobihaji 2x rychleji
     let cc = |e: Entity| if bosses.contains(e) { time.delta().mul_f32(1.0 / crate::wave_def::BOSS_CC_MUL) } else { time.delta() };
     for (e, mut slow) in q_slow.iter_mut() {

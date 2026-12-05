@@ -33,17 +33,17 @@ pub fn creep_def(t: CreepType) -> CreepTypeDef {
     use CreepType::*;
     let d = |name, speed, armored, fast, magic_resist, kill_gold, _color: Color, image| CreepTypeDef { name, speed, armored, fast, magic_resist, kill_gold, image };
     match t {
-        Wojak => d("Wojak", 1.0, false, false, false, 2, Color::srgb(0.85, 0.8, 0.7), "creeps/creep1.png"),
-        Zoomer => d("Zoomer Doomer", 1.55, false, true, false, 2, Color::srgb(0.3, 0.9, 0.9), "creeps/creep6.png"),
-        Zombi => d("Tlusty Zombi", 0.6, false, false, false, 4, Color::srgb(0.4, 0.7, 0.3), "creeps/creep10.png"),
-        Karen => d("Karen", 0.85, true, false, false, 3, Color::srgb(0.95, 0.6, 0.75), "creeps/creep3.png"),
-        WifiUpir => d("Wi-Fi Upir", 0.95, false, false, false, 3, Color::srgb(0.55, 0.3, 0.8), "creeps/creep14.png"),
-        Influencer => d("Cringe Influencer", 1.0, false, false, false, 3, Color::srgb(1.0, 0.5, 0.8), "creeps/creep13.png"),
-        AdBlock => d("AdBlock Rytir", 0.9, false, false, false, 3, Color::srgb(0.6, 0.65, 0.75), "creeps/creep8.png"),
-        KopirBot => d("Kopirovaci Bot", 1.0, false, false, false, 2, Color::srgb(0.7, 0.7, 0.7), "creeps/creep5.png"),
-        Brambora => d("Lagujici Brambora", 1.0, false, false, false, 2, Color::srgb(0.8, 0.65, 0.3), "creeps/creep4.png"),
-        Chad => d("Chad Kuryr", 1.15, true, false, false, 4, Color::srgb(0.95, 0.75, 0.2), "creeps/creep7.png"),
-        Optimalizator => d("Danovy Optimalizator", 0.9, true, false, true, 3, Color::srgb(0.4, 0.45, 0.8), "creeps/creep2.png"),
+        Wojak => d("Guest User", 1.0, false, false, false, 2, Color::srgb(0.85, 0.8, 0.7), "creeps/creep1.png"),
+        Zoomer => d("Energy Drink Speedrunner", 1.55, false, true, false, 2, Color::srgb(0.3, 0.9, 0.9), "creeps/creep6.png"),
+        Zombi => d("Unkillable Process", 0.6, false, false, false, 4, Color::srgb(0.4, 0.7, 0.3), "creeps/creep10.png"),
+        Karen => d("Complaint Attached", 0.85, true, false, false, 3, Color::srgb(0.95, 0.6, 0.75), "creeps/creep3.png"),
+        WifiUpir => d("AFK Regenerator", 0.95, false, false, false, 3, Color::srgb(0.55, 0.3, 0.8), "creeps/creep14.png"),
+        Influencer => d("Chat Raid", 1.0, false, false, false, 3, Color::srgb(1.0, 0.5, 0.8), "creeps/creep13.png"),
+        AdBlock => d("Unskippable Ad", 0.9, false, false, false, 3, Color::srgb(0.6, 0.65, 0.75), "creeps/creep8.png"),
+        KopirBot => d("Ctrl+C / Ctrl+V", 1.0, false, false, false, 2, Color::srgb(0.7, 0.7, 0.7), "creeps/creep5.png"),
+        Brambora => d("Ping: Like 900", 1.0, false, false, false, 2, Color::srgb(0.8, 0.65, 0.3), "creeps/creep4.png"),
+        Chad => d("Download Accelerator", 1.15, true, false, false, 4, Color::srgb(0.95, 0.75, 0.2), "creeps/creep7.png"),
+        Optimalizator => d("Proxy Behind a Proxy", 0.9, true, false, true, 3, Color::srgb(0.4, 0.45, 0.8), "creeps/creep2.png"),
     }
 }
 
@@ -67,12 +67,12 @@ pub struct BossDef { pub name: &'static str, pub speed: f32, pub armored: bool, 
 pub fn boss_def(b: BossKind) -> BossDef {
     use BossKind::*;
     match b {
-        Ucitel => BossDef { name: "Parental Control", speed: 0.8, armored: false, image: "creeps/boss1.png", quote: "Tahle stranka byla zablokovana. Jdi se ucit." },
-        Sef => BossDef { name: "Patecni deploy", speed: 0.8, armored: false, image: "creeps/boss2.png", quote: "Na produkci to fungovalo. Asi." },
-        Tchyne => BossDef { name: "Komentare pod buildem", speed: 0.75, armored: false, image: "creeps/boss1.png", quote: "Tvuj build je cringe. Ratio." },
-        DanovyUrad => BossDef { name: "Licencni audit", speed: 0.7, armored: true, image: "creeps/boss2.png", quote: "Ta vez nema platnou licenci." },
-        Babicka => BossDef { name: "Vynuceny restart", speed: 1.3, armored: false, image: "creeps/boss1.png", quote: "Aktualizace 1 z 147. Nevypinejte pocitac." },
-        Mama => BossDef { name: "Mama vytahla router", speed: 0.75, armored: false, image: "creeps/boss2.png", quote: "VECEREEE! A uz zadny internet!" },
+        Ucitel => BossDef { name: "Parental Control", speed: 0.8, armored: false, image: "creeps/boss1.png", quote: "This site is blocked. Go study." },
+        Sef => BossDef { name: "Friday Deploy", speed: 0.8, armored: false, image: "creeps/boss2.png", quote: "It worked in production. Probably." },
+        Tchyne => BossDef { name: "Build Comments", speed: 0.75, armored: false, image: "creeps/boss1.png", quote: "Your build is cringe. Ratio." },
+        DanovyUrad => BossDef { name: "License Audit", speed: 0.7, armored: true, image: "creeps/boss2.png", quote: "That tower has no valid license." },
+        Babicka => BossDef { name: "Forced Restart", speed: 1.3, armored: false, image: "creeps/boss1.png", quote: "Update 1 of 147. Do not turn off your computer." },
+        Mama => BossDef { name: "Mom Unplugged the Router", speed: 0.75, armored: false, image: "creeps/boss2.png", quote: "DINNER! And no more internet!" },
     }
 }
 
@@ -187,13 +187,13 @@ pub fn send_def(kind: u8) -> SendDef {
     match kind {
         1 => s("First!", 25, 1, 0.70, 1, Wojak),
         2 => s("Rush B", 45, 1, 0.65, 1, Zoomer),
-        3 => s("Urgentni ticket", 80, 2, 1.30, 1, Karen),
-        4 => s("Soused na tvoji Wi-Fi", 120, 3, 1.15, 1, WifiUpir),
+        3 => s("Urgent Ticket", 80, 2, 1.30, 1, Karen),
+        4 => s("Neighbor on Your Wi-Fi", 120, 3, 1.15, 1, WifiUpir),
         5 => s("Anti-AdBlock", 165, 4, 1.20, 2, AdBlock),
-        6 => s("Posli to dvema lidem", 220, 5, 1.10, 2, KopirBot),
-        7 => s("Viewboti", 300, 6, 1.20, 2, Influencer),
+        6 => s("Forward This to Two People", 220, 5, 1.10, 2, KopirBot),
+        7 => s("Viewbots", 300, 6, 1.20, 2, Influencer),
         8 => s("Same-Day Packet", 400, 8, 1.50, 2, Chad),
-        9 => s("Priloha_FINAL_final.zip", 550, 10, 2.00, 2, Zombi),
+        9 => s("Attachment_FINAL_final.zip", 550, 10, 2.00, 2, Zombi),
         _ => SendDef { name: "L + ratio", cost: 800, income: 13, hp_pct: 3.00, leak: 3, creep: Chad, mini_boss: true },
     }
 }
@@ -322,6 +322,61 @@ mod tests {
         assert_eq!(wave_def(30).boss, Some((BossKind::Mama, 100000.0)));
         assert_eq!((1..=30).filter(|&w| is_boss_wave(w)).collect::<Vec<_>>(), vec![5, 10, 15, 20, 25, 30]);
         assert!((wave_def(32).small.2 - 3200.0 * 1.3 * 1.3).abs() < 0.5); // sudden death +30 % za vlnu
+    }
+
+    #[test]
+    fn creep_send_and_boss_names_match_the_final_english_labels() {
+        let creep_names = [
+            "Guest User",
+            "Energy Drink Speedrunner",
+            "Unkillable Process",
+            "Complaint Attached",
+            "AFK Regenerator",
+            "Chat Raid",
+            "Unskippable Ad",
+            "Ctrl+C / Ctrl+V",
+            "Ping: Like 900",
+            "Download Accelerator",
+            "Proxy Behind a Proxy",
+        ];
+        let creep_types = [
+            CreepType::Wojak,
+            CreepType::Zoomer,
+            CreepType::Zombi,
+            CreepType::Karen,
+            CreepType::WifiUpir,
+            CreepType::Influencer,
+            CreepType::AdBlock,
+            CreepType::KopirBot,
+            CreepType::Brambora,
+            CreepType::Chad,
+            CreepType::Optimalizator,
+        ];
+        for (creep, expected) in creep_types.into_iter().zip(creep_names) {
+            assert_eq!(creep_def(creep).name, expected);
+        }
+
+        assert_eq!(send_def(3).name, "Urgent Ticket");
+        assert_eq!(send_def(4).name, "Neighbor on Your Wi-Fi");
+        assert_eq!(send_def(6).name, "Forward This to Two People");
+        assert_eq!(send_def(7).name, "Viewbots");
+        assert_eq!(send_def(9).name, "Attachment_FINAL_final.zip");
+        assert_eq!(send_def(1).name, "First!");
+        assert_eq!(send_def(10).name, "L + ratio");
+
+        let bosses = [
+            (BossKind::Ucitel, "Parental Control", "This site is blocked. Go study."),
+            (BossKind::Sef, "Friday Deploy", "It worked in production. Probably."),
+            (BossKind::Tchyne, "Build Comments", "Your build is cringe. Ratio."),
+            (BossKind::DanovyUrad, "License Audit", "That tower has no valid license."),
+            (BossKind::Babicka, "Forced Restart", "Update 1 of 147. Do not turn off your computer."),
+            (BossKind::Mama, "Mom Unplugged the Router", "DINNER! And no more internet!"),
+        ];
+        for (boss, name, quote) in bosses {
+            let def = boss_def(boss);
+            assert_eq!(def.name, name);
+            assert_eq!(def.quote, quote);
+        }
     }
 
     #[test]

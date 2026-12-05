@@ -66,6 +66,7 @@ fn attack_def(kind: u8) -> AttackDef {
 pub fn tower_shoot(
     mut commands: Commands,
     time: Res<Time>,
+    paused: Res<crate::resources::WavePaused>,
     wave: Res<crate::resources::WaveCount>,
     asset_server: Res<AssetServer>,
     mut bullet_pool: ResMut<crate::resources::BulletPool>,
@@ -75,6 +76,7 @@ pub fn tower_shoot(
     mut fx: ResMut<crate::fx::FxAssets>,
     mut glow_mats: ResMut<Assets<crate::fx::GlowMaterial>>,
 ) {
+    if paused.0 { return; }
     let mut rng = rand::thread_rng();
     for (t_tf, mut tower, t_slow, mods) in towers.iter_mut() {
         tower.cooldown -= time.delta_secs();
@@ -162,7 +164,9 @@ pub fn tower_shoot(
 pub fn move_bullets(
     mut q: Query<(&mut Transform, &mut Bullet)>,
     time: Res<Time>,
+    paused: Res<crate::resources::WavePaused>,
 ) {
+    if paused.0 { return; }
     for (mut tf, mut b) in q.iter_mut() {
         if !b.active { continue; } // volny slot z poolu
         tf.translation.x += b.vel.x * time.delta_secs();
@@ -247,12 +251,13 @@ pub fn bullet_hit(
     mut tower_abilities: Query<&mut Tower, Without<Creep>>,
     air: Query<(), With<Air>>,
     creep_defs: Query<(Option<&crate::components::Resist>, Option<&crate::components::DmgTarget>)>, // odolnosti a damage typy
-    time: Res<Time>,
+    mut time_and_pause: ParamSet<(Res<Time>, Res<crate::resources::WavePaused>)>,
     mut waves: ResMut<crate::fx::ShockwavePool>,
     mut wave_mats: ResMut<Assets<crate::fx::ShockwaveMaterial>>,
 ) {
+    if time_and_pause.p1().0 { return; }
     use crate::special::*;
-    let now = time.elapsed_secs_wrapped();
+    let now = time_and_pause.p0().elapsed_secs_wrapped();
     let mut frame_dmg: HashMap<Entity, (Vec2, f32, Color)> = HashMap::new(); // 1 cislo na creepa za snimek
     let mut near: Vec<(Entity, Vec2)> = Vec::new(); // znovupouzity buffer - zadna alokace na strelu
     let mut rng = rand::thread_rng();
@@ -528,7 +533,8 @@ pub fn setup_bullet_pool(mut commands: Commands, mut pool: ResMut<crate::resourc
 
 #[cfg(test)]
 mod tests {
-    use super::dj_drop_ready;
+    use super::{dj_drop_ready, move_bullets};
+    use bevy::prelude::*;
 
     #[test]
     fn dj_drop_triggers_on_elapsed_ten_second_intervals() {
@@ -536,5 +542,41 @@ mod tests {
         assert!(!dj_drop_ready(&mut timer, 9.0));
         assert!(dj_drop_ready(&mut timer, 1.0));
         assert!(!dj_drop_ready(&mut timer, 1.0));
+    }
+
+    #[test]
+    fn bullets_do_not_move_during_game_pause() {
+        let mut app = App::new();
+        app.insert_resource(Time::<()>::default())
+            .insert_resource(crate::resources::WavePaused(true))
+            .add_systems(Update, move_bullets);
+        let bullet = crate::components::Bullet {
+            active: true,
+            vel: Vec2::X,
+            life: Timer::from_seconds(5.0, TimerMode::Once),
+            ..default()
+        };
+        let entity = app
+            .world_mut()
+            .spawn((Transform::default(), bullet))
+            .id();
+        app.world_mut()
+            .resource_mut::<Time>()
+            .advance_by(std::time::Duration::from_secs(2));
+
+        app.update();
+
+        assert_eq!(
+            app.world().get::<Transform>(entity).unwrap().translation,
+            Vec3::ZERO
+        );
+        assert_eq!(
+            app.world()
+                .get::<crate::components::Bullet>(entity)
+                .unwrap()
+                .life
+                .remaining_secs(),
+            5.0
+        );
     }
 }

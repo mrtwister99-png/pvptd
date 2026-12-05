@@ -2,7 +2,7 @@
 
 > **Hlavní zdroj pravdy je finální GDD „Meme TD 1v1 – Finální GDD“ (verze 1.0, zamknuto).** Tento dokument popisuje,
 > jak je GDD převedené do hry, co jsme k němu domluvili navíc a kde se kód od GDD zatím liší (sekce **7**).
-> Když se tento dokument a GDD rozcházejí a nejde o domluvenou odchylku, platí GDD. Poslední úprava: **2026-11-29** (meme názvy a staty podle stat-sheetu, mapa 9 × 16, income bez capu).
+> Když se tento dokument a GDD rozcházejí a nejde o domluvenou odchylku, platí GDD. Poslední úprava: **2026-12-05** (mapa 7 × 16, velký počet G, svítící nabídka věží, kruh dosahu, upgrade zvětšuje dosah).
 
 ## 1. Vize
 
@@ -13,12 +13,14 @@ Zápas trvá **20–30 min**: vyhrává, kdo dostane soupeře na 0 životů, neb
 ## 2. Co je hotové v kódu (Bevy, Android + PC)
 
 - menu: **HRÁT → VS BOT / TEST**, **BALÍČEK** (vždy 4 Basic + 2 Special)
-- dvě pole 9 × 16, stavění bludiště, Hlídač Pepa hlídá průchodnost
+- dvě pole 7 × 16, stavění bludiště, Hlídač Pepa hlídá průchodnost
 - 15 Basic + 10 Special věží (GDD 7 a 8), ranky 1–7 / 1–3 jen **upgradem za gold** (věže se nespojují)
 - **10 typů creepů** se schopnostmi (GDD 9), **vlny 1–30** z tabulky GDD 10, **6 bossů** (GDD 11)
 - **10 posílaných jednotek** (GDD 4.4) s limity, tick income bez capu, diamanty za bosse
 - **5 damage typů** (GDD 5), životy a sudden death po vlně 30 (GDD 2)
 - bot (staví, vylepšuje, posílá), testovací režim
+- UI pro hraní: velký zlatý počet **G** v horní liště, v nabídce svítí věže, na které je gold
+  (u Special i diamant), kliknutí na postavenou věž ukáže **kruh dosahu** a při najetí na UPGRADE i dosah po vylepšení
 
 ## 3. Rozhodnuto
 
@@ -56,8 +58,8 @@ Zápas trvá **20–30 min**: vyhrává, kdo dostane soupeře na 0 životů, neb
 
 | | Damage | Interval útoku | Dosah |
 |---|---|---|---|
-| Basic R1–R7 | 1,00 / 1,35 / 1,80 / 2,35 / 3,05 / 3,90 / 5,00 | 1,00 / 0,96 / 0,92 / 0,88 / 0,84 / 0,80 / 0,75 | 1,00 / 1,00 / 1,05 / 1,05 / 1,10 / 1,10 / 1,15 |
-| Special R1–R3 | 1,00 / 1,65 / 2,50 | 1,00 / 0,92 / 0,84 | 1,00 / 1,05 / 1,10 |
+| Basic R1–R7 | 1,00 / 1,35 / 1,80 / 2,35 / 3,05 / 3,90 / 5,00 | 1,00 / 0,96 / 0,92 / 0,88 / 0,84 / 0,80 / 0,75 | 1,00 / 1,06 / 1,12 / 1,18 / 1,24 / 1,30 / 1,36 |
+| Special R1–R3 | 1,00 / 1,65 / 2,50 | 1,00 / 0,92 / 0,84 | 1,00 / 1,08 / 1,16 |
 
 - Dosahy jsou ve stat-sheetu přímo v políčkách mapy, mapový násobek dosahu je proto 1,0 (`TOWER_RANGE_SCALE`).
 - Násobky nezvyšují procentní zásahy do HP, příjem goldu ani délku stunu. Snížení max HP (Alt+F4, „Skill issue.“) platí jednou na cíl.
@@ -97,7 +99,7 @@ HP mají creepové přímo z tabulky vln (sloupec „HP mod“ z GDD 9 se u vln 
 
 ### G. Vlny a bossové (GDD 10 a 11)
 
-- Vlny 1–30 podle tabulky GDD 10 (počty, typy, odměny). **HP všech creepů se na mapě 9 × 16 násobí 0,2** (`MAP_HP_SCALE`, viz sekce 7). Vlny 29–30 jsou „smíšené“: střídá se všech 10 typů. Malí creepové ve vlně 30 jsou elite (leak 2).
+- Vlny 1–30 podle tabulky GDD 10 (počty, typy, odměny). **HP všech creepů se na mapě 7 × 16 násobí 0,2** (`MAP_HP_SCALE`, viz sekce 7). Vlny 29–30 jsou „smíšené“: střídá se všech 10 typů. Malí creepové ve vlně 30 jsou elite (leak 2).
 - Bossové každou 5. vlnu:
 
 | Vlna | Boss (původně) | HP GDD / na mapě | Co umí |
@@ -180,7 +182,7 @@ Parametry věží jsou v `src/tower_def.rs`, popisy schopností v `src/special.r
 
 ## 4. Otevřené otázky
 
-- **Obtížnost na malé mapě**: HP je kvůli mapě 9 × 16 sníženo na 0,2 podle simulací bot vs bot. Ověřit hraním a doladit `MAP_HP_SCALE` (při zkoušení jde přepsat proměnnou prostředí `MAP_HP_SCALE`, dosah `MAP_RANGE_SCALE`).
+- **Obtížnost na malé mapě**: HP je kvůli mapě 7 × 16 sníženo na 0,2 podle simulací bot vs bot (kalibrováno na 9 × 16, po zúžení mapy stojí za nové ověření). Ověřit hraním a doladit `MAP_HP_SCALE` (při zkoušení jde přepsat proměnnou prostředí `MAP_HP_SCALE`, dosah `MAP_RANGE_SCALE`).
 - Délka zápasu (cíl 20–30 min), kdy hráči získají první diamant, které věže se nepoužívají (GDD 15).
 - Tick 7 s není moc hektický? (Přepnutí na 10 s = konstanta `INCOME_TICK_SECS`.)
 - Karty: +1,5 % dmg za level sbírky (max +13,5 %), matchmaking podle průměru 6 karet – zatím neimplementováno.
@@ -206,7 +208,7 @@ Domluvené odchylky (2026-11-28):
 
 | Oblast | GDD | V kódu | Proč |
 |---|---|---|---|
-| Mapa | hadovka 16 × 12 | bludiště 9 × 16 (zvětšeno 2026-11-29 o 2 řady a 2 sloupce), dosahy přímo v políčkách | domluveno |
+| Mapa | hadovka 16 × 12 | bludiště 7 × 16 (2026-12-05 zúženo ze 9 × 16 o 2 sloupce, dřív 7 × 14), dosahy přímo v políčkách | domluveno |
 | HP creepů | tabulka GDD 10 | tabulka × 0,2 (vlny, bossové i poslané jednotky) | na krátké lajně jsou creepové pod palbou mnohem kratší dobu; simulace: s plným HP i s 0,5 boti propouštěli skoro celé vlny od 1. vlny, 0,15–0,25 dává rozumný začátek a těžký konec |
 | Poslané jednotky | vyběhnou v příští vlně | vyběhnou hned do běžící vlny | domluveno |
 | Diamanty | 1. a 2. diamant odemyká Special, upgrade diamant nestojí | stavba i každý upgrade Special = 1 diamant, nepotřebný diamant = 400 g | domluveno |

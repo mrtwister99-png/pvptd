@@ -26,11 +26,11 @@ pub fn update_ui(
     mode: Res<GameMode>,
 ) {
     if mode.is_test() {
-        for mut t in q_gold.iter_mut() { if t.0 != "Gold: neomezene" { t.0 = "Gold: neomezene".to_string(); } }
+        for mut t in q_gold.iter_mut() { if t.0 != "G: neomezene" { t.0 = "G: neomezene".to_string(); } }
         for mut t in q_diamond.iter_mut() { if t.0 != "Diamonds: neomezene" { t.0 = "Diamonds: neomezene".to_string(); } }
         for mut t in q_esc.iter_mut() { if t.0 != "TEST - zivoty se nepocitaji" { t.0 = "TEST - zivoty se nepocitaji".to_string(); } }
     } else {
-        for mut t in q_gold.iter_mut() { t.0 = format!("Gold: {}", sides.get(Side::Player).gold); }
+        for mut t in q_gold.iter_mut() { t.0 = format!("G: {}", sides.get(Side::Player).gold); }
         for mut t in q_diamond.iter_mut() { t.0 = format!("Diamonds: {}", sides.get(Side::Player).diamonds); }
     }
     if sides.is_changed() && !mode.is_test() {
@@ -195,19 +195,18 @@ pub fn tower_info_system(
     mut q_panel: Query<&mut Node, With<crate::components::TowerInfoPanel>>,
     mut q_text: Query<&mut Text, With<crate::components::TowerInfoText>>,
 ) {
-    use crate::constants::{ALL_TOWERS, TOWER_POISON};
+    use crate::constants::TOWER_POISON;
     let selected_tower = selected.0.map_or(false, |(r, c)| {
         towers.iter().any(|(t, _)| t.side == Side::Player && t.row == r && t.col == c)
     });
     let show = selected_tower && !panels.send;
     for mut n in q_panel.iter_mut() { let d = if show { Display::Flex } else { Display::None }; if n.display != d { n.display = d; } }
     let Some((r, c)) = selected.0 else { return; };
-    let name_of = |k: u8| ALL_TOWERS.iter().find(|t| t.0 == k).map_or("?", |t| t.1);
     let s = match towers.iter().find(|(t, _)| t.side == Side::Player && t.row == r && t.col == c) {
         Some((t, mods)) => {
             let def = crate::tower_def::get_tower_def(t.kind, t.level);
             let title = if t.level > 5 { format!("{}+", def.name) } else { def.name.to_string() };
-            let mut lines = vec![format!("{}  ({} R{})", title.to_uppercase(), name_of(t.kind), t.level)];
+            let mut lines = vec![format!("{} (R{})", title.to_uppercase(), t.level)];
             let rate_mul = mods.map_or(1.0, |m| m.rate_mul);
             let dmg_mul = mods.map_or(1.0, |m| m.dmg_mul);
             if crate::special::shoots(t.kind) {

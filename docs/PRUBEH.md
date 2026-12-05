@@ -72,3 +72,33 @@
 - AFK Farma vyplácí každou 5. vlnu 30–200 g podle ranku, Těžař v prohlížeči 8 / 14 / 22 g za vlnu. Všechny věže střílí.
 - Income cap 40 za tick zrušen.
 - Mapa zvětšena na 9 × 16 (o 2 řady nahoru a 2 sloupce), bludiště bota se počítá od výšky mapy.
+
+### 2026-12-04 – Anglické názvy a příprava playtestu
+
+- Hráčské názvy věží, creepů, posílaných jednotek a bossů sjednoceny podle finální tabulky; UI věží čte kanonický název z definice. Test porovnává `ALL_TOWERS` s `get_tower_def(...).name`.
+- Popisy schopností a bossí hlášky převedeny do angličtiny a srovnány s implementací. Bez změny mechanik, ID, ranků, cen, HP nebo uložených dat.
+- Ověřeno: `Clicker Farm` dostávala bonus rychlosti i sousedním jiným věžím. Nyní bonus dostávají jen sousední `Clicker Farms`; test pokrývá dvojici farem, `Aimbot.exe` i nepodpořenou farmu.
+- Zaznamenané rozpory: popis `Needle Firewall` sliboval snížení armoru, ale implementace aplikuje +10 % poškození z věží na 2 s; popis `Loading: 99%` (interní ID `MRAZAK`) sliboval auru −10 % rychlosti útoku, která v implementaci není. Text byl upraven podle skutečného chování, balanc se neměnil.
+- `PLAN.md` nyní odděluje historické hodnoty od platných (mapa 9 × 16, dosah 1,0, income bez capu, Basic R7 / Special R3). Přidán [PLAYTEST.md](PLAYTEST.md) pro telefonní TEST checklist a záznam VS BOT.
+- Ověření: `cargo check` prošel; `cargo test` prošel (34 testů). `cargo fmt --check` neprošel kvůli rozsáhlým rozdílům rustfmt v projektu včetně nedotčených modulů; celý projekt nebyl hromadně přeformátován.
+- Ručně zbývá ověřit čitelnost na telefonu a odehrát nezrychlený zápas VS BOT bez `SIM_ENDLESS`; výsledek zatím není změřen.
+
+### 2026-12-04 – Výsledky zápasu, pauza a Android build
+
+- Potvrzené chyby a opravy: pozdní úmrtí bosse po konci zápasu už nepřidělí odměnu; herní pauza zastaví příjem Browser Mineru, boj, pohyb střel a časovače stunů/prodeje; zrušený nebo tažený dotyk v panelu posílání už nekoupí jednotku. `CHEAT +50` je skrytý v běžném `VS BOT` a povolen jen při explicitním debug nastavení. Přidány regresní testy.
+- Přidány integrační testy konce vlny/odměny, boss kill/leak a minibosse, timeout přeživších, sudden death, současných leaků, pauzy obou vlnových hodin a `TEST → menu → VS BOT`. `cargo check` prošel; `cargo test` prošel (54 testů).
+- Nezrychlený automatický zápas `VS BOT` skončil ve vlně 2 vítězstvím bota kvůli vyčerpání životů. První leak byl Player ve vlně 1 po 26,34 s herního času. Celkem 53,82 s herního / 54,76 s reálného času. Výsledek bota je náhodný, ne deterministický.
+- Otevřený design: creep přeživší timeout zůstává živý a může držet další vlnu otevřenou; jeho případný leak se řídí právě aktivní vlnou. GDD neurčuje, zda má přežít, zmizet, nebo být započten jinak, proto chování nebylo změněno.
+- Otevřená pravidla: při leaku obou hráčů ve stejném kroku s jedním životem se nejprve zpracovaný leak stane rozhodujícím; vítěz tak závisí na pořadí ECS dotazu. Pozdější leak vítěze už nezmění. GDD pořadí neurčuje.
+- `cargo fmt --check` neprošel: rozdíly rustfmt jsou v 19 Rust modulech, včetně nedotčených; nedošlo k plošnému formátování. Telefonní UI, dotykové akce a aplikace po návratu z pozadí nebyly ručně ověřeny.
+- Android: manifest používal nepodporovaný klíč `package_name`; `cargo-apk` jej ignoroval a vytvořil výchozí ID. Opraven na `package` a přidán štítek aplikace `Meme TD 1v1`. Příkaz `cargo apk build --lib --target aarch64-linux-android` s lokálním NDK a odlehčeným dev profilem uspěl; vznikl `target/debug/apk/Future Line TD.apk` (122 MiB, arm64-v8a, `com.example.futurelinetd`, min SDK 21 / target 34). Zarovnání i podpis ověřeny, APK ale nebyl instalován ani spuštěn. Release build nebyl vytvořen, protože vyžaduje samostatný release keystore; klíče ani hesla nebyly přidány do repozitáře.
+
+### 2026-12-05 – Užší mapa, čitelný gold, kruh dosahu, dosah z upgradu
+
+- Mapa zúžena o 2 sloupce na **7 × 16** (`constants::COLS` 9 → 7), lajna je méně otevřená a líp se brání. Bludiště, kamera i bot se přizpůsobí samy, protože počítají z `COLS`.
+- Horní lišta je vyšší (44 px) a počet goldu je velký (24 px, zlatá barva) s kratším popiskem `G: 250` (v TESTu `G: neomezene`); prvky pod lištou se posunuly o 8 px níž.
+- Nabídka věží k postavení svítí barvou věže, když na ni je gold (u Special i diamant); na co gold není, zůstává tmavá. Držená věž má pořád hnědé zvýraznění.
+- Oprava kruhu dosahu: dokud hráč držel budovu na stavbu (výchozí stav), kruh ukazoval dosah držené budovy místo vybrané věže. Teď má vybraná věž přednost, takže kliknutí na věž vždy ukáže její skutečný dosah; náhled budovy pod kurzorem zůstává, když není vybraná žádná věž.
+- Upgrade nově zvětšuje i dosah: Basic násobky 1,00 / 1,06 / 1,12 / 1,18 / 1,24 / 1,30 / 1,36 (dřív se mezi R1 a R2 dosah neměnil a R7 bylo jen +15 %), Special 1,00 / 1,08 / 1,16. Upraveny testy, které počítaly se starými hodnotami.
+- Dokumentace přepsaná: DESIGN.md a PLAN.md uvádějí mapu 7 × 16 a nové násobky dosahu, PLAYTEST.md má nové body pro čitelnost G, svítící nabídku a kruh dosahu.
+- Ověření: `cargo test` prošel (54 testů). Vizuální kontrola ve hře a na telefonu zůstává na hráči.

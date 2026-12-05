@@ -49,9 +49,12 @@ bevy = { version = "0.15", default-features = false, features = [
 rand = "0.8"
 
 [package.metadata.android]
-package_name = "com.example.futurelinetd"
+package = "com.example.futurelinetd"
 apk_name = "Future Line TD"
 assets = "assets"
+
+[package.metadata.android.application]
+label = "Meme TD 1v1"
 
 [package.metadata.android.sdk]
 min_sdk_version = 21

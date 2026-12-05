@@ -4,6 +4,18 @@ Cíl první etapy: **hratelný zápas 1v1 proti botovi v telefonu** podle finál
 Co z GDD ještě chybí, je v DESIGN.md, sekce **7. Rozdíly kódu proti GDD**.
 Karty, truhly a online přijdou až potom. Každý krok končí tím, že hra jde spustit a vyzkoušet.
 
+## Platné nastavení v aktuálním kódu
+
+| Nastavení | Platná hodnota |
+|---|---|
+| Mapa | 7 × 16 (`constants::COLS` = 7, `constants::ROWS` = 16) |
+| Výchozí násobek dosahu věží | 1,0 (`TOWER_RANGE_SCALE`) |
+| Dosah podle ranku | Basic R1–R7 ×1,00 / 1,06 / 1,12 / 1,18 / 1,24 / 1,30 / 1,36; Special R1–R3 ×1,00 / 1,08 / 1,16 |
+| Income cap | Bez capu |
+| Maximální rank Basic věží | R7 |
+| Maximální rank Special věží | R3 |
+| Výchozí násobek HP creepů | 0,2 (`MAP_HP_SCALE`) |
+
 ## Hlavní technická změna (hotovo)
 
 Hra má **dvě lajny** a stav každého hráče je zvlášť:
@@ -62,11 +74,12 @@ Online soupeř pak bude jen jiná „strana“, kterou neřídí bot, ale síť.
 ### Krok 7 – vyvážení ke 30. vlně (nahrazeno GDD)
 - [x] Vlastní křivka vln a 34 jednotek (2026-11-28 dopoledne) – **nahrazena tabulkami z GDD** (krok 9).
 
-### Krok 8 – testování a ladění na telefonu
-- [x] Automatické testy: katalog 25 věží, ceny upgradů a diamanty Special, balíček, tabulky GDD (vlny, jednotky), cap income, životy od vlny 26, damage typy, rozhodnutí po vlně 30, Pepa.
-- [x] Simulacemi (bot vs bot) najít násobek HP pro mapu 7 × 14: `MAP_HP_SCALE` = 0,2.
+### Krok 8 – historické simulace a ladění na telefonu
+- [x] Automatické testy: katalog 25 věží, ceny upgradů a diamanty Special, balíček, tabulky GDD (vlny, jednotky), income bez capu, životy od vlny 26, damage typy, rozhodnutí po vlně 30, Pepa.
+- [x] Historická simulace bot vs bot na mapě 7 × 14 (2026-11-28) vybrala `MAP_HP_SCALE` = 0,2. Mapa je nyní 7 × 16; aktuální výchozí dosah je 1,0, nikoli tehdejších 0,5.
 - [ ] Hraním ověřit obtížnost a délku zápasu 20–30 min, případně doladit `MAP_HP_SCALE`.
 - [ ] GDD 15: kdy hráči dostanou první diamant, které věže se nepoužívají, jestli není tick 7 s moc hektický.
+- [ ] Telefonní checklist a záznam prvního zápasu: [PLAYTEST.md](PLAYTEST.md).
 
 ## Test na PC
 
@@ -78,7 +91,7 @@ Online soupeř pak bude jen jiná „strana“, kterou neřídí bot, ale síť.
 | `SIM_ENDLESS=1` | zápas neskončí při 0 životech (jde vidět, do kterého kola obrana stíhá) |
 | `GAME_SPEED=5` | hra běží 5× rychleji (simulace) |
 | `MAP_HP_SCALE=0.3` | jiný násobek HP creepů (výchozí 0,2) – na ladění |
-| `MAP_RANGE_SCALE=1.0` | jiný násobek dosahu věží (výchozí 0,5) – na ladění |
+| `MAP_RANGE_SCALE=0.5` | přepíše výchozí násobek dosahu 1,0 – na ladění |
 | `CARGO_MANIFEST_DIR=<projekt>` | když se spouští přímo `target/debug/future_line_td.exe`, aby hra našla obrázky |
 | `HIDDEN_WINDOW=1` | okno se otevře mimo obrazovku (automatické testy) |
 | `SCREENSHOT_AT="15,20" SCREENSHOT_DIR=slozka` | screenshoty v daných sekundách zápasu (`SCREENSHOT_VIEW=bot` = kamera na lajně bota) |
@@ -93,16 +106,19 @@ $env:SIM_ENDLESS=1; $env:AUTOPLAY=1; $env:AUTOPLAY_BOTH=1; $env:GAME_SPEED=5; ca
 
 Ovládání: šipky posouvají vybrané políčko (Shift + šipka o dvě), Enter na prázdném políčku staví, Enter na věži ji vylepší za gold, S na věži prodá (okno ANO/NE), jinak S otevře panel jednotek. Pauzu otevře tlačítko PAUSE nebo mezerník; restart, návrat do menu i ukončení hry vyžadují potvrzení ANO/NE.
 
-### Krok 9 – převod na finální GDD (2026-11-28)
+### Krok 9 – historický převod na finální GDD (2026-11-28)
+
+Tento seznam zachycuje tehdejší stav převodu. Některé hodnoty později změnil zápis z 2026-11-29 nebo aktuální kód; platné hodnoty jsou shrnuté nahoře.
+
 - [x] Data GDD odděleně v `src/wave_def.rs` (bez kreslení, připravené pro Rust core).
-- [x] Ekonomika GDD 4.1–4.3: +3 / tick, cap 40, kill gold 2–4, boss 150, gold za přeživší vlnu z tabulky, prodej 70 / 50 %.
+- [x] Ekonomika při převodu: +3 / tick s tehdejším capem 40; cap byl odstraněn 2026-11-29. Aktuálně income cap není.
 - [x] 10 posílaných jednotek z GDD 4.4, limity 12 za vlnu a 2 Mini-Bossové; vyběhnou hned (domluveno).
 - [x] 10 typů creepů se schopnostmi (štít, regenerace, kopie, aura rychlosti, náhodná rychlost, enrage) a tabulka vln 1–30.
 - [x] 6 bossů s jejich schopnostmi, diamanty (stavba i upgrade Special = 1 diamant, nepotřebný = 400 g, domluveno).
 - [x] Životy GDD 2: boss 3, od vlny 26 leak −2 / +1, rozhodnutí po vlně 30, sudden death +30 % HP za vlnu.
 - [x] 5 damage typů GDD 5, slow cap 50 %, kratší CC na bosse.
 - [x] Hlídač Pepa: 10 s na opravu, pak prodá nejdražší blokující věž; max 75 věží; nestavět pod creepy.
-- [x] Mapa 9 × 16 (od 2026-11-29, dřív 7 × 14), technika zůstává Bevy (domluveno).
+- [x] Mapa 7 × 16 (od 2026-12-05 zúžena ze 9 × 16 o 2 sloupce; 9 × 16 od 2026-11-29, dřív 7 × 14), technika zůstává Bevy (domluveno).
 - [ ] Pepa jako postavička na cestě, zčervenání cesty, meme zvuky a kill feed (GDD 13).
 
 ## Další etapa (po botovi)

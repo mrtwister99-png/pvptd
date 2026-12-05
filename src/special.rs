@@ -35,31 +35,82 @@ pub fn special_ability_multiplier(rank: u32) -> f32 {
 
 pub fn describe(kind: u8, rank: u32) -> String {
     match kind {
-        BRAMBOROMET => if rank >= 7 { "Splash, 15% sance na stun 0,5 s".into() } else { "Vybusny splash".into() },
-        NERFKA => "+5% rychlost strelby za kazdou sousedni Clicker Farmu".into(),
-        BABICKA => "Kazdy 6. zasah udeli dvojnasobne poskozeni a stun".into(),
-        ROUTER => if rank >= 7 { "Slow 12%, na R7 disconnect na 1,5 s".into() } else { "Slow 12%".into() },
-        KAKTUS => if rank >= 7 { "Snizuje armor, bleed az 10 dmg/s".into() } else { "Snizuje armor a zpusobuje bleed".into() },
-        TOUSTOVAC => if rank >= 7 { "Burn 8 dmg/s na 3 s, smrtici exploze na R7".into() } else { "Burn 8 dmg/s na 3 s".into() },
-        MUCHOMURKA => "Stackujici jed; 5 stacku zpusobi 2 s halucinaci".into(),
-        MRAZAK => if rank >= 7 { "Slow, freeze 25% na 1,2 s, aura -10% AS".into() } else { "Zpomaluje a muze zmrazit".into() },
-        TESLA => format!("Chain na {} cilu; R7 muze omracit skupinu", if rank >= 7 { 5 } else { 3 }),
-        SNIPER => if rank >= 7 { "40% kritika x4, poprava malych pod 20% HP".into() } else { "20% kritika x3".into() },
-        KATAPULT => if rank >= 7 { "Tezky splash, 20% sance na dvojity zasah".into() } else { "Tezky splash".into() },
-        DJ => "Knockback; kazdych 10 s DROP odhodi creepy a udeli 100 dmg".into(),
-        PEPA => if rank >= 7 { "Opilost; R7 haze 3 flasky".into() } else { "Opilost muze obratit smer pohybu".into() },
-        KASICKA => format!("Slaba obrana; kazdou 5. vlnu vyplati {} g", crate::wave_def::AFK_FARM_PAYOUT[(rank.clamp(1, 7) - 1) as usize]),
-        DANOVY_URAD => "Cil dostava +8% poskozeni na 2 s, vypne heal a stit".into(),
-        CHUCK_NORRIS => if rank >= 3 { "True damage, poprava pod 30% HP, boss -20% max HP".into() } else { "True damage, poprava pod 30% HP".into() },
-        TCHYNE => if rank >= 3 { "Kritika, snizuje max HP, boss stun 3 s".into() } else { "Kritika, snizuje max HP".into() },
-        SHREK => if rank >= 3 { "Slow 60%; jednou za vlnu vrati creepy na start".into() } else { "Slow 60%".into() },
-        GIGACHAD => if rank >= 3 { "Aura: veze +20% dmg a +8% rychlost".into() } else { "Aura: veze +12% dmg v dosahu 2 poli".into() },
-        DOGE_MINER => { let g = crate::wave_def::browser_miner_payout(rank); if rank >= 3 { format!("+{} g za vlnu; To The Moon: jednou za hru zdvoji gold na 10 s", g) } else { format!("+{} g za kazdou vlnu", g) } },
-        TROLLFACE => if rank >= 3 { "Teleportuje dozadu; R3 prohodi nejsilnejsi a nejslabsi".into() } else { "25% sance teleportovat dozadu o 2 pole".into() },
-        HAXOR => if rank >= 3 { "15% hack; jednou za vlnu zmrazi vsechny na 2 s".into() } else { "15% sance hacknout creepa".into() },
-        KAREN => if rank >= 3 { "Boss -15% rychlost, silence, -10% max HP".into() } else { "Boss -15% utocna rychlost a rychlost, silence".into() },
-        BLACK_HOLE => if rank >= 3 { "Vtahuje creepy; 10% sance teleportovat k souperi s 2x HP".into() } else { "Vtahuje creepy do stredu".into() },
-        BANHAMMER => "Kazdy 5. zasah odebere 12% HP (bossum 2%)".into(),
+        BRAMBOROMET => if rank >= 7 { "Explosive splash; R7: 15% chance to stun for 0.5s".into() } else { "Explosive splash".into() },
+        NERFKA => "+5% attack speed per adjacent Clicker Farm".into(),
+        BABICKA => "Every 6th hit deals double damage and stuns for 1s".into(),
+        ROUTER => if rank >= 7 { "Slows by 12%; R7 also stuns for 1.5s".into() } else { "Slows by 12%".into() },
+        KAKTUS => if rank >= 7 { "Curses for +10% damage from tower hits; R7 bleed deals 10 DPS".into() } else { "Curses for +10% damage from tower hits; applies bleed".into() },
+        TOUSTOVAC => if rank >= 7 { "Burns for 8 DPS over 3s; R7 adds a death explosion".into() } else { "Burns for 8 DPS over 3s".into() },
+        MUCHOMURKA => "Poison stacks; at 5 stacks, the target moves randomly for up to 2 tiles".into(),
+        MRAZAK => if rank >= 7 { "Slows by 25%; R7: 25% chance to freeze for 1.2s".into() } else { "Slows by 25%".into() },
+        TESLA => if rank >= 7 {
+            "Chains to 5 targets; R7: 15% chance to stun for 0.5s".into()
+        } else {
+            "Chains to 3 targets".into()
+        },
+        SNIPER => if rank >= 7 {
+            "40% chance to deal 4x damage; executes non-bosses below 20% HP".into()
+        } else {
+            "20% chance to deal 3x damage".into()
+        },
+        KATAPULT => if rank >= 7 { "Heavy splash; R7: 20% chance to deal double damage".into() } else { "Heavy splash".into() },
+        DJ => "Knockback on hit; every 10s, DROP deals 100 damage and knocks creeps back".into(),
+        PEPA => if rank >= 7 {
+            "20% chance to send the target up to 2 tiles in a random direction; R7 chains to 3 targets".into()
+        } else {
+            "20% chance to send the target up to 2 tiles in a random direction".into()
+        },
+        KASICKA => format!("Pays {} gold every 5 waves", crate::wave_def::AFK_FARM_PAYOUT[(rank.clamp(1, 7) - 1) as usize]),
+        DANOVY_URAD => "Curses for +8% damage from tower hits for 2s; removes shields and blocks healing while cursed".into(),
+        CHUCK_NORRIS => if rank >= 3 {
+            "True damage; executes below 30% HP; R3 reduces each boss's max HP by 20% once".into()
+        } else {
+            "True damage; executes below 30% HP".into()
+        },
+        TCHYNE => if rank >= 3 {
+            "20% chance to deal 2x damage; reduces each target's max HP by 20% once; R3 stuns bosses for 3s".into()
+        } else {
+            "20% chance to deal 2x damage; reduces each target's max HP by 20% once".into()
+        },
+        SHREK => if rank >= 3 {
+            "Slows by 60%; once per wave, sends a hit target back to the start".into()
+        } else {
+            "Slows by 60%".into()
+        },
+        GIGACHAD => match rank.clamp(1, 3) {
+            1 => "Aura: nearby towers deal +12% damage".into(),
+            2 => "Aura: nearby towers deal +14.4% damage".into(),
+            _ => "Aura: nearby towers deal +20% damage and attack 8% faster".into(),
+        },
+        DOGE_MINER => {
+            let gold = crate::wave_def::browser_miner_payout(rank);
+            if rank >= 3 {
+                format!("Pays +{} gold per wave; once per match, doubles gold gains for 10s", gold)
+            } else {
+                format!("Pays +{} gold per wave", gold)
+            }
+        }
+        TROLLFACE => if rank >= 3 {
+            "25% chance to knock a target back 2 tiles; R3 swaps the strongest and weakest creeps once per wave".into()
+        } else {
+            "25% chance to knock a target back 2 tiles".into()
+        },
+        HAXOR => if rank >= 3 {
+            "15% chance to switch a creep to the other lane; once per wave, stuns all creeps on your lane for 2s".into()
+        } else {
+            "15% chance to switch a creep to the other lane".into()
+        },
+        KAREN => if rank >= 3 {
+            "Against bosses: slows by 15%, silences for 2s, and R3 reduces max HP by 10% once".into()
+        } else {
+            "Against bosses: slows by 15% and silences for 2s".into()
+        },
+        BLACK_HOLE => if rank >= 3 {
+            "Pulls creeps toward your lane; R3: 10% chance to send one to the other lane with 2x HP".into()
+        } else {
+            "Pulls creeps toward your lane".into()
+        },
+        BANHAMMER => "Every 5th hit removes 12% of current HP (2% against bosses)".into(),
         _ => String::new(),
     }
 }
@@ -72,5 +123,16 @@ mod tests {
     fn every_tower_has_its_own_attack() {
         assert!((1..=25).all(shoots));
         assert!(!shoots(0));
+    }
+
+    #[test]
+    fn descriptions_only_advertise_supported_rank_seven_effects() {
+        assert!(!describe(MRAZAK, 6).contains("freeze"));
+        let frost_rank_seven = describe(MRAZAK, 7);
+        assert!(frost_rank_seven.contains("freeze"));
+        assert!(!frost_rank_seven.contains("aura"));
+
+        assert!(!describe(KAKTUS, 6).contains("10 DPS"));
+        assert!(describe(KAKTUS, 7).contains("10 DPS"));
     }
 }

@@ -42,8 +42,16 @@ pub struct MatchStats {
     pub sends: [u32; 2],          // kolik jednotek strana v teto vlne poslala (max 12)
     pub mini_bosses: [u32; 2],    // kolik Mini-Bossu (max 2)
     pub leaks: [u32; 2],          // kolik creepu proslo na lajne strany za cely zapas
+    pub first_leak: Option<LeakRecord>,
     pub last_boss_kill: [Option<f32>; 2], // kdy strana zabila bosse 30. vlny (driv = lepsi)
     pub sudden_death: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct LeakRecord {
+    pub wave: u32,
+    pub side: crate::components::Side,
+    pub game_seconds: f32,
 }
 
 // konec zapasu: Some(vitez), jakmile nekdo prijde o vsechny zivoty

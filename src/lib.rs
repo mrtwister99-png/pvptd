@@ -34,6 +34,7 @@ pub fn main() {
         .add_systems(Startup, spawn_camera)
         .add_systems(Startup, autoplay_system)
         .add_systems(Update, dev_screenshot_system.run_if(in_state(AppState::Playing)))
+        .add_systems(Update, autoplay_exit_system.after(despawn_dead_and_count).after(round_system).run_if(in_state(AppState::Playing)))
         .add_systems(Update, sell_confirm_ui_system.after(keyboard_cursor_system).run_if(in_state(AppState::Playing)))
         .add_systems(OnEnter(AppState::Menu), spawn_menu)
         .add_systems(OnExit(AppState::Menu), despawn_menu)
@@ -210,14 +211,111 @@ fn dev_screenshot_system(
 // test na PC: s promennou prostredi AUTOPLAY=1 se preskoci menu a rovnou zacne zapas
 // (AUTOPLAY=test = rovnou TEST rezim)
 // GAME_SPEED=4 = hra bezi 4x rychleji (testy ekonomiky bot proti botovi)
-fn autoplay_system(mut next: ResMut<NextState<AppState>>, mut mode: ResMut<GameMode>, mut time: ResMut<Time<Virtual>>) {
+#[derive(Resource)]
+struct AutoplayRun {
+    started_real: std::time::Instant,
+    started_game_seconds: f32,
+    timeout: std::time::Duration,
+    exit_on_game_over: bool,
+}
+
+pub(crate) fn dev_cheat_enabled() -> bool {
+    cfg!(debug_assertions) && std::env::var("DEV_CHEAT").as_deref() == Ok("1")
+}
+
+fn should_show_cheat(mode: GameMode, dev_cheat: bool) -> bool {
+    mode == GameMode::VsBot && dev_cheat
+}
+
+fn autoplay_system(
+    mut commands: Commands,
+    mut next: ResMut<NextState<AppState>>,
+    mut mode: ResMut<GameMode>,
+    mut time: ResMut<Time<Virtual>>,
+) {
     if let Some(speed) = std::env::var("GAME_SPEED").ok().and_then(|v| v.parse::<f32>().ok()) {
         time.set_relative_speed(speed);
         time.set_max_delta(std::time::Duration::from_millis(1000));
     }
     let Ok(v) = std::env::var("AUTOPLAY") else { return; };
     if v == "test" { *mode = GameMode::Test; }
+    let exit_on_game_over = std::env::var("AUTOPLAY_EXIT_ON_GAME_OVER")
+        .map_or(false, |value| value == "1");
+    let timeout = match std::env::var("AUTOPLAY_TIMEOUT_SECS") {
+        Ok(value) => match value.parse::<u64>() {
+            Ok(seconds) if seconds > 0 => std::time::Duration::from_secs(seconds),
+            _ => {
+                eprintln!("Neplatne AUTOPLAY_TIMEOUT_SECS={value}; pouzivam 600 s.");
+                std::time::Duration::from_secs(600)
+            }
+        },
+        Err(_) => std::time::Duration::from_secs(600),
+    };
+    commands.insert_resource(AutoplayRun {
+        started_real: std::time::Instant::now(),
+        started_game_seconds: time.elapsed_secs(),
+        timeout,
+        exit_on_game_over,
+    });
     next.set(AppState::Playing);
+}
+
+fn smoke_end_reason(wave: &WaveCount, stats: &MatchStats) -> &'static str {
+    if stats.sudden_death {
+        "sudden_death_leak"
+    } else if wave.0 >= wave_def::LAST_WAVE {
+        "last_wave_tiebreak"
+    } else {
+        "lives_exhausted"
+    }
+}
+
+fn autoplay_exit_system(
+    run: Option<Res<AutoplayRun>>,
+    over: Res<MatchOver>,
+    mode: Res<GameMode>,
+    wave: Res<WaveCount>,
+    stats: Res<MatchStats>,
+    time: Res<Time>,
+    mut app_exit: EventWriter<AppExit>,
+) {
+    let Some(run) = run else { return; };
+    if !run.exit_on_game_over { return; }
+
+    let real_seconds = run.started_real.elapsed().as_secs_f32();
+    let game_seconds = (time.elapsed_secs() - run.started_game_seconds).max(0.0);
+    if let Some(winner) = over.0 {
+        let first_leak = stats.first_leak.map_or_else(
+            || "none".to_string(),
+            |leak| format!(
+                "wave{}:{:?}@game{:.2}s",
+                leak.wave,
+                leak.side,
+                (leak.game_seconds - run.started_game_seconds).max(0.0)
+            ),
+        );
+        println!(
+            "SMOKE_RESULT mode={:?} wave={} winner={:?} reason={} game_seconds={:.2} real_seconds={:.2} first_leak={}",
+            *mode,
+            wave.0,
+            winner,
+            smoke_end_reason(&wave, &stats),
+            game_seconds,
+            real_seconds,
+            first_leak
+        );
+        app_exit.send(AppExit::Success);
+    } else if real_seconds >= run.timeout.as_secs_f32() {
+        eprintln!(
+            "SMOKE_TIMEOUT mode={:?} wave={} game_seconds={:.2} real_seconds={:.2} timeout_real_seconds={}",
+            *mode,
+            wave.0,
+            game_seconds,
+            real_seconds,
+            run.timeout.as_secs()
+        );
+        app_exit.send(AppExit::error());
+    }
 }
 
 fn start_restarted_game(mut next: ResMut<NextState<AppState>>) {
@@ -338,8 +436,9 @@ fn setup(
     commands.spawn((Mesh2d(ring_mesh), MeshMaterial2d(materials.add(ColorMaterial::from_color(Color::srgba(0.3, 1.0, 0.3, 0.8)))), Transform::from_xyz(0.0, 0.0, 3.1), Visibility::Hidden, RangeRingNext));
 
     // === TOP UI ===
-    commands.spawn((Node { width: Val::Percent(100.0), height: Val::Px(36.0), position_type: PositionType::Absolute, top: Val::Px(SAFE_TOP), left: Val::Px(0.0), flex_direction: FlexDirection::Row, column_gap: Val::Px(16.0), padding: UiRect::all(Val::Px(8.0)), ..default() }, BackgroundColor(Color::srgba(0.1, 0.1, 0.12, 0.95)))).with_children(|p| {
-        p.spawn((Text::new("Gold: 150"), TextFont { font_size: 14.0, ..default() }, TextColor(Color::WHITE), GoldText));
+    commands.spawn((Node { width: Val::Percent(100.0), height: Val::Px(44.0), position_type: PositionType::Absolute, top: Val::Px(SAFE_TOP), left: Val::Px(0.0), flex_direction: FlexDirection::Row, column_gap: Val::Px(16.0), padding: UiRect::all(Val::Px(8.0)), align_items: AlignItems::Center, ..default() }, BackgroundColor(Color::srgba(0.1, 0.1, 0.12, 0.95)))).with_children(|p| {
+        // pocet goldu velky a zluty, at je porad videt, kolik G mam
+        p.spawn((Text::new("G: 150"), TextFont { font_size: 24.0, ..default() }, TextColor(Color::srgb(1.0, 0.85, 0.2)), GoldText));
         p.spawn((Text::new("Diamonds: 0"), TextFont { font_size: 14.0, ..default() }, TextColor(Color::WHITE), DiamondText));
         p.spawn((Text::new("Zivoty: 15 | Bot: 15"), TextFont { font_size: 14.0, ..default() }, TextColor(Color::WHITE), LivesText));
         p.spawn((Text::new("Vlna: 0"), TextFont { font_size: 14.0, ..default() }, TextColor(Color::WHITE), WaveText));
@@ -349,7 +448,7 @@ fn setup(
     // === LEFT TOP pod tim co uz tam je - odpocet + pause ===
     commands.spawn((Node {
         position_type: PositionType::Absolute,
-        top: Val::Px(42.0 + SAFE_TOP),
+        top: Val::Px(50.0 + SAFE_TOP),
         left: Val::Px(8.0),
         flex_direction: FlexDirection::Row,
         column_gap: Val::Px(10.0),
@@ -371,7 +470,7 @@ fn setup(
     // === vpravo nahore - prepnout pohled na lajnu soupere a zpet (nebo klavesa Tab); v testu souper neni ===
     if !test { commands.spawn((
         Button,
-        Node { position_type: PositionType::Absolute, top: Val::Px(44.0 + SAFE_TOP), right: Val::Px(8.0), width: Val::Px(64.0), height: Val::Px(64.0), justify_content: JustifyContent::Center, align_items: AlignItems::Center, ..default() },
+        Node { position_type: PositionType::Absolute, top: Val::Px(52.0 + SAFE_TOP), right: Val::Px(8.0), width: Val::Px(64.0), height: Val::Px(64.0), justify_content: JustifyContent::Center, align_items: AlignItems::Center, ..default() },
         BackgroundColor(Color::srgb(0.55, 0.2, 0.2)),
         SwitchViewButton,
     )).with_children(|p| {
@@ -381,7 +480,7 @@ fn setup(
     // === LEFT TOP pod odpoctem vlny - za kolik s prijde income (v zavorce celkovy income); v testu nema smysl ===
     if !test { commands.spawn((Node {
         position_type: PositionType::Absolute,
-        	top: Val::Px(90.0 + SAFE_TOP),
+        	top: Val::Px(98.0 + SAFE_TOP),
         left: Val::Px(8.0),
         padding: UiRect::all(Val::Px(6.0)),
         ..default()
@@ -391,12 +490,12 @@ fn setup(
 
     // === CHEAT (vlevo nahore pod income): kazde stisknuti prida +50 do income (gold za tik); jen pro testovani ===
     // v TEST rezimu je na jeho miste VLNA: posle dalsi automatickou vlnu na vlastni lajnu
-    let cheat_node = Node { position_type: PositionType::Absolute, left: Val::Px(8.0), top: Val::Px(if test { 90.0 + SAFE_TOP } else { 130.0 }), width: Val::Px(64.0), height: Val::Px(64.0), justify_content: JustifyContent::Center, align_items: AlignItems::Center, ..default() };
+    let cheat_node = Node { position_type: PositionType::Absolute, left: Val::Px(8.0), top: Val::Px(if test { 98.0 + SAFE_TOP } else { 138.0 }), width: Val::Px(64.0), height: Val::Px(64.0), justify_content: JustifyContent::Center, align_items: AlignItems::Center, ..default() };
     if test {
         commands.spawn((Button, cheat_node, BackgroundColor(Color::srgb(0.55, 0.25, 0.6)), TestWaveButton)).with_children(|p| {
             p.spawn((Text::new("VLNA\n+1"), TextFont { font_size: 12.0, ..default() }, TextColor(Color::WHITE), TextLayout::new_with_justify(JustifyText::Center)));
         });
-    } else {
+    } else if should_show_cheat(*mode, dev_cheat_enabled()) {
         commands.spawn((Button, cheat_node, BackgroundColor(Color::srgb(0.6, 0.15, 0.6)), CheatButton)).with_children(|p| {
             p.spawn((Text::new("CHEAT\n+50"), TextFont { font_size: 11.0, ..default() }, TextColor(Color::WHITE)));
         });
@@ -431,6 +530,11 @@ fn setup(
         for kind in 1..=wave_def::SEND_COUNT { // GDD 4.4: 10 jednotek od nejlevnejsi
             let def = wave_def::send_def(kind);
             let image = wave_def::creep_def(def.creep).image;
+            let (display_name, font_size) = match kind {
+                6 => ("Forward This\nto Two People", 7.0),
+                9 => ("Attachment_\nFINAL_final.zip", 7.0),
+                _ => (def.name, 8.0),
+            };
             p.spawn((
                 Button,
                 Node { width: Val::Px(64.0), height: Val::Px(64.0), justify_content: JustifyContent::Center, align_items: AlignItems::Center, flex_direction: FlexDirection::Column, row_gap: Val::Px(2.0), ..default() },
@@ -438,7 +542,7 @@ fn setup(
                 SendPanelItem(kind),
             )).with_children(|pp| {
                 pp.spawn((ImageNode::new(asset_server.load(image)), Node { width: Val::Px(30.0), height: Val::Px(30.0), ..default() }));
-                pp.spawn((Text::new(format!("{}\n{}g +{}", def.name, def.cost, def.income)), TextFont { font_size: 8.0, ..default() }, TextColor(Color::WHITE), TextLayout::new_with_justify(JustifyText::Center)));
+                pp.spawn((Node { width: Val::Percent(100.0), ..default() }, Text::new(format!("{}\n{}g +{}", display_name, def.cost, def.income)), TextFont { font_size, ..default() }, TextColor(Color::WHITE), TextLayout::new_with_justify(JustifyText::Center)));
             });
         }
     });
@@ -631,4 +735,167 @@ fn setup(
             pp.spawn((Text::new("PRODAT"), TextFont { font_size: 10.0, ..default() }, TextColor(Color::WHITE), SellLabel));
         });
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[derive(Resource, Default)]
+    struct CapturedExit(Option<AppExit>);
+
+    fn capture_app_exit(mut events: EventReader<AppExit>, mut captured: ResMut<CapturedExit>) {
+        for event in events.read() {
+            captured.0 = Some(event.clone());
+        }
+    }
+
+    #[test]
+    fn smoke_end_reason_distinguishes_lives_tiebreak_and_sudden_death() {
+        let stats = MatchStats::default();
+        assert_eq!(smoke_end_reason(&WaveCount(1), &stats), "lives_exhausted");
+        assert_eq!(
+            smoke_end_reason(&WaveCount(wave_def::LAST_WAVE), &stats),
+            "last_wave_tiebreak"
+        );
+        let mut sudden = MatchStats::default();
+        sudden.sudden_death = true;
+        assert_eq!(
+            smoke_end_reason(&WaveCount(wave_def::LAST_WAVE), &sudden),
+            "sudden_death_leak"
+        );
+    }
+
+    #[test]
+    fn normal_match_does_not_expose_the_debug_cheat() {
+        assert!(!should_show_cheat(GameMode::VsBot, false));
+        assert!(!should_show_cheat(GameMode::Test, true));
+        assert!(should_show_cheat(GameMode::VsBot, true));
+    }
+
+    #[test]
+    fn test_to_menu_to_vs_bot_resets_match_state_and_keeps_deck() {
+        let mut sides = Sides::default();
+        let player = sides.get_mut(Side::Player);
+        player.gold = 1_000_000;
+        player.diamonds = 999;
+        player.lives = 0;
+        player.income.amount = 500.0;
+        player.grid.blocked[0][0] = true;
+        player.builds = 12;
+
+        let mut stats = MatchStats::default();
+        stats.leaks = [9, 8];
+        stats.sudden_death = true;
+
+        let mut app = App::new();
+        app.insert_resource(sides)
+            .insert_resource(ViewSide(Side::Bot))
+            .insert_resource(RoundState {
+                phase: RoundPhase::Running,
+                timer: Timer::from_seconds(0.0, TimerMode::Once),
+                elapsed: 40.0,
+            })
+            .insert_resource(MatchOver(Some(Side::Bot)))
+            .insert_resource(WavePaused(true))
+            .insert_resource(PendingPauseAction(Some(PauseAction::Restart)))
+            .insert_resource(WaveCount(wave_def::LAST_WAVE))
+            .insert_resource(SelectedCell(None))
+            .insert_resource(HoverCell(Some((0, 0))))
+            .insert_resource(HeldBuilding(Some(4)))
+            .insert_resource(PanelsOpen { build: true, send: true, build_target: Some((0, 0)) })
+            .insert_resource(KeyControl { sell_confirm: Some((0, 0)) })
+            .insert_resource(stats)
+            .insert_resource(GameMode::Test)
+            .insert_resource(Deck(vec![2, 3, 4, 5, 16, 17]))
+            .insert_resource(NextState::<AppState>::default())
+            .add_systems(Update, (cleanup_game, menu_button_system).chain());
+        let stale_entity = app.world_mut().spawn((Transform::default(), Creep {
+            is_boss: false,
+            is_mega: false,
+            max_hp_reductions: 0,
+            base_radius: 10.0,
+            speed_mul: 1.0,
+            leak_cost: 1,
+            kill_gold: 1,
+        })).id();
+        app.world_mut().spawn((
+            Interaction::Pressed,
+            MenuButton(MenuAction::PlayBot),
+        ));
+
+        app.update();
+
+        let sides = app.world().resource::<Sides>();
+        assert_eq!(sides.get(Side::Player).gold, constants::START_GOLD);
+        assert_eq!(sides.get(Side::Player).diamonds, 0);
+        assert_eq!(sides.get(Side::Player).lives, constants::START_LIVES);
+        assert_eq!(sides.get(Side::Player).income.amount, wave_def::BASE_INCOME as f32);
+        assert!(!sides.get(Side::Player).grid.blocked[0][0]);
+        assert_eq!(sides.get(Side::Player).builds, 0);
+        assert_eq!(sides.get(Side::Bot).gold, constants::START_GOLD);
+        assert_eq!(app.world().resource::<MatchOver>().0, None);
+        assert!(!app.world().resource::<WavePaused>().0);
+        assert_eq!(app.world().resource::<WaveCount>().0, 0);
+        assert_eq!(app.world().resource::<MatchStats>().leaks, [0, 0]);
+        assert!(!app.world().resource::<MatchStats>().sudden_death);
+        assert_eq!(app.world().resource::<ViewSide>().0, Side::Player);
+        assert_eq!(app.world().resource::<GameMode>(), &GameMode::VsBot);
+        assert_eq!(app.world().resource::<Deck>().0, vec![2, 3, 4, 5, 16, 17]);
+        assert!(app.world().get_entity(stale_entity).is_err());
+    }
+
+    #[test]
+    fn autoplay_smoke_exits_successfully_after_match_result() {
+        let mut app = App::new();
+        app.add_event::<AppExit>()
+            .insert_resource(AutoplayRun {
+                started_real: std::time::Instant::now(),
+                started_game_seconds: 0.0,
+                timeout: std::time::Duration::from_secs(60),
+                exit_on_game_over: true,
+            })
+            .insert_resource(MatchOver(Some(Side::Bot)))
+            .insert_resource(GameMode::VsBot)
+            .insert_resource(WaveCount(1))
+            .insert_resource(MatchStats::default())
+            .insert_resource(Sides::default())
+            .insert_resource(Time::<()>::default())
+            .insert_resource(CapturedExit::default())
+            .add_systems(Update, (autoplay_exit_system, capture_app_exit).chain());
+
+        app.update();
+
+        assert_eq!(
+            app.world().resource::<CapturedExit>().0,
+            Some(AppExit::Success)
+        );
+    }
+
+    #[test]
+    fn autoplay_smoke_reports_timeout_as_an_error() {
+        let mut app = App::new();
+        app.add_event::<AppExit>()
+            .insert_resource(AutoplayRun {
+                started_real: std::time::Instant::now() - std::time::Duration::from_secs(2),
+                started_game_seconds: 0.0,
+                timeout: std::time::Duration::from_secs(1),
+                exit_on_game_over: true,
+            })
+            .insert_resource(MatchOver::default())
+            .insert_resource(GameMode::VsBot)
+            .insert_resource(WaveCount(1))
+            .insert_resource(MatchStats::default())
+            .insert_resource(Sides::default())
+            .insert_resource(Time::<()>::default())
+            .insert_resource(CapturedExit::default())
+            .add_systems(Update, (autoplay_exit_system, capture_app_exit).chain());
+
+        app.update();
+
+        assert!(matches!(
+            app.world().resource::<CapturedExit>().0,
+            Some(AppExit::Error(_))
+        ));
+    }
 }

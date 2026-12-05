@@ -1,4 +1,4 @@
-pub const COLS: usize = 9;
+pub const COLS: usize = 7; // uzsi lajna (o 2 policka), lip se brani
 pub const ROWS: usize = 16;
 pub const CELL: f32 = 52.0;
 pub const LANE_W: f32 = COLS as f32 * CELL;
@@ -39,29 +39,29 @@ pub const DECK_SIZE: usize = DECK_BASIC_SIZE + DECK_SPECIAL_SIZE;
 // vsechny veze, ze kterych se sklada balicek (druh, nazev)
 pub const ALL_TOWERS: [(u8, &str); 25] = [
     (1, "PACKET BOMB"),
-    (2, "CLICKER FARMA"),
+    (2, "CLICKER FARM"),
     (3, "CAPS LOCK"),
-    (4, "WI-FI PRO HOSTY"),
-    (5, "FIREWALL NA JEHLACH"),
-    (6, "CPU BEZ PASTY"),
+    (4, "GUEST WI-FI"),
+    (5, "NEEDLE FIREWALL"),
+    (6, "CPU WITHOUT THERMAL PASTE"),
     (7, "GLITCH INJECTOR"),
-    (8, "NACITANI: 99 %"),
-    (9, "RETEZOVEJ MAIL"),
+    (8, "LOADING: 99%"),
+    (9, "CHAIN MAIL"),
     (10, "AIMBOT.EXE"),
-    (11, "ZIP BOMBA"),
-    (12, "BASS BOOST 200 %"),
+    (11, "ZIP BOMB"),
+    (12, "BASS BOOST 200%"),
     (13, "CTRL+Z"),
-    (14, "AFK FARMA"),
-    (15, "ZRUSIT PREMIUM"),
+    (14, "AFK FARM"),
+    (15, "CANCEL PREMIUM"),
     (16, "ALT+F4"),
     (17, "SKILL ISSUE."),
-    (18, "PRIHLAS SE ZNOVU"),
-    (19, "RGB PRIDAVA FPS"),
-    (20, "TEZAR V PROHLIZECI"),
+    (18, "LOG IN AGAIN"),
+    (19, "RGB BOOSTS FPS"),
+    (20, "BROWSER MINER"),
     (21, "DESYNC"),
     (22, "SCRIPT KIDDIE"),
-    (23, "MOD NA POWERTRIPU"),
-    (24, "VRATIT ODESILATELI"),
+    (23, "MOD ON A POWER TRIP"),
+    (24, "RETURN TO SENDER"),
     (25, "SUDO BAN"),
 ];
 
