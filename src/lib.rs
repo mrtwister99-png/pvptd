@@ -94,6 +94,7 @@ pub fn main() {
         .add_systems(Update, (build_choice_input_system, build_choice_display_system).run_if(in_state(AppState::Playing)))
         .add_systems(Update, (
             tower_shoot,
+            glitch_synergy_system,
             move_bullets,
             move_creeps_maze,
             build_creep_grid.after(move_creeps_maze).before(bullet_hit), // mrizka creepu pred zasahy

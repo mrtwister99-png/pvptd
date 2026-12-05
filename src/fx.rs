@@ -40,8 +40,12 @@ impl Plugin for FxPlugin {
             Material2dPlugin::<GlowMaterial>::default(),
             Material2dPlugin::<RangeMaterial>::default(),
             Material2dPlugin::<ShockwaveMaterial>::default(),
+            Material2dPlugin::<GlitchTurretMaterial>::default(),
+            Material2dPlugin::<GlitchBulletMaterial>::default(),
+            Material2dPlugin::<FrostBulletMaterial>::default(),
         ))
-        .add_plugins(StatusFxPlugin);
+        .add_plugins(StatusFxPlugin)
+        .add_systems(Update, (glitch_time_system, glitch_tower_visual_system).run_if(resource_exists::<GlitchMats>));
     }
 }
 
@@ -65,8 +69,86 @@ pub struct ShockwavePool { pub items: Vec<(Entity, Handle<ShockwaveMaterial>)>, 
 
 const SHOCKWAVE_POOL_SIZE: usize = 48;
 
-pub fn setup_fx(mut commands: Commands, mut meshes: ResMut<Assets<Mesh>>, mut waves: ResMut<Assets<ShockwaveMaterial>>) {
+// === GLITCH INJECTOR: shaderova vez a jeji strela (assets/shaders/glitch_*.wgsl) ===
+#[derive(ShaderType, Clone, Copy, Debug, Default)]
+pub struct GlitchTime { pub t: Vec4 } // x = cas ve sekundach
+
+#[derive(Asset, TypePath, AsBindGroup, Clone, Debug)]
+pub struct GlitchTurretMaterial {
+    #[uniform(0)]
+    pub time: GlitchTime,
+}
+impl Material2d for GlitchTurretMaterial {
+    fn fragment_shader() -> ShaderRef { "shaders/glitch_turret.wgsl".into() }
+}
+
+#[derive(Asset, TypePath, AsBindGroup, Clone, Debug)]
+pub struct GlitchBulletMaterial {
+    #[uniform(0)]
+    pub time: GlitchTime,
+}
+impl Material2d for GlitchBulletMaterial {
+    fn fragment_shader() -> ShaderRef { "shaders/glitch_bullet.wgsl".into() }
+    fn alpha_mode(&self) -> AlphaMode2d { AlphaMode2d::Blend }
+}
+
+// ledova strela veze Loading: 99% (assets/shaders/frost_bullet.wgsl)
+#[derive(Asset, TypePath, AsBindGroup, Clone, Debug)]
+pub struct FrostBulletMaterial {
+    #[uniform(0)]
+    pub time: GlitchTime,
+}
+impl Material2d for FrostBulletMaterial {
+    fn fragment_shader() -> ShaderRef { "shaders/frost_bullet.wgsl".into() }
+    fn alpha_mode(&self) -> AlphaMode2d { AlphaMode2d::Blend }
+}
+
+// sdilene materialy (cas se do nich pise kazdy snimek) a ctverec pro mesh
+#[derive(Resource, Default)]
+pub struct GlitchMats {
+    pub turret: Handle<GlitchTurretMaterial>,
+    pub bullet: Handle<GlitchBulletMaterial>,
+    pub frost_bullet: Handle<FrostBulletMaterial>,
+    pub quad: Handle<Mesh>,
+}
+
+fn glitch_time_system(
+    time: Res<Time>,
+    mats: Res<GlitchMats>,
+    mut turrets: ResMut<Assets<GlitchTurretMaterial>>,
+    mut bullets: ResMut<Assets<GlitchBulletMaterial>>,
+    mut frost: ResMut<Assets<FrostBulletMaterial>>,
+) {
+    let t = Vec4::new(time.elapsed_secs(), 0.0, 0.0, 0.0);
+    if let Some(m) = turrets.get_mut(&mats.turret) { m.time.t = t; }
+    if let Some(m) = bullets.get_mut(&mats.bullet) { m.time.t = t; }
+    if let Some(m) = frost.get_mut(&mats.frost_bullet) { m.time.t = t; }
+}
+
+// nova vez Glitch Injector dostane misto barevneho ctverecku shader (upgrade vez respawnuje, takze to plati i pro ranky)
+fn glitch_tower_visual_system(
+    mut commands: Commands,
+    mats: Res<GlitchMats>,
+    mut q: Query<(Entity, &crate::components::Tower, &mut Transform), Added<crate::components::Tower>>,
+) {
+    if q.is_empty() { return; }
+    for (e, tower, mut tf) in q.iter_mut() {
+        if tower.kind != crate::constants::GLITCH_INJECTOR || crate::constants::tower_icon_path(tower.kind).is_some() { continue; }
+        let s = crate::constants::CELL - 2.0;
+        tf.scale = Vec3::new(s, s, 1.0);
+        commands.entity(e).remove::<Sprite>().insert((Mesh2d(mats.quad.clone()), MeshMaterial2d(mats.turret.clone())));
+    }
+}
+
+pub fn setup_fx(mut commands: Commands, mut meshes: ResMut<Assets<Mesh>>, mut waves: ResMut<Assets<ShockwaveMaterial>>, mut turret_mats: ResMut<Assets<GlitchTurretMaterial>>, mut bullet_mats: ResMut<Assets<GlitchBulletMaterial>>, mut frost_mats: ResMut<Assets<FrostBulletMaterial>>) {
     let quad = meshes.add(Rectangle::new(1.0, 1.0));
+    let glitch = GlitchMats {
+        turret: turret_mats.add(GlitchTurretMaterial { time: GlitchTime::default() }),
+        bullet: bullet_mats.add(GlitchBulletMaterial { time: GlitchTime::default() }),
+        frost_bullet: frost_mats.add(FrostBulletMaterial { time: GlitchTime::default() }),
+        quad: quad.clone(),
+    };
+    commands.insert_resource(glitch);
     let mut pool = ShockwavePool::default();
     for _ in 0..SHOCKWAVE_POOL_SIZE {
         // zacatek v minulosti = neviditelna (shader ji zahodi)

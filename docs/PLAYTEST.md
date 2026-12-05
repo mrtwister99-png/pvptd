@@ -12,6 +12,9 @@
 - [ ] Počet G je v horní liště velký a čitelný i na malém displeji.
 - [ ] V nabídce věží svítí jen věže, na které mám gold (u Special i diamant); na ostatní nemám.
 - [ ] Kliknutí na postavenou věž ukáže kruh jejího dosahu; po upgradu je kruh větší.
+- [ ] Glitch Injector má animovaný glitch vzhled i střelu (ne obyčejný ctverecek) a střílí rychle jen na blízko.
+- [ ] Dva Glitch Injectory v dosahu se zrychlí o 20 % a mírně jim naroste kruh dosahu.
+- [ ] Načítání: 99 % střílí ledový rampouch, zasahuje plošně a zamrazí tolik cílů, kolik je jeho rank (R1 jeden, výš víc).
 
 ## VS BOT – dotykové akce a pauza
 

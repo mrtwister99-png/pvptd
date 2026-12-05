@@ -102,3 +102,21 @@
 - Upgrade nově zvětšuje i dosah: Basic násobky 1,00 / 1,06 / 1,12 / 1,18 / 1,24 / 1,30 / 1,36 (dřív se mezi R1 a R2 dosah neměnil a R7 bylo jen +15 %), Special 1,00 / 1,08 / 1,16. Upraveny testy, které počítaly se starými hodnotami.
 - Dokumentace přepsaná: DESIGN.md a PLAN.md uvádějí mapu 7 × 16 a nové násobky dosahu, PLAYTEST.md má nové body pro čitelnost G, svítící nabídku a kruh dosahu.
 - Ověření: `cargo test` prošel (54 testů). Vizuální kontrola ve hře a na telefonu zůstává na hráči.
+
+### 2026-12-05 – Glitch Injector se shaderem, Cooked a konec AFK Farmy
+
+- `Clicker Farm` (druh 2) se jmenuje **Cooked**; popis Nerfky i damage tabulka v DESIGN.md mluví o sousední Cooked.
+- **Glitch Injector** (druh 7) má vlastní shader: věž kreslí `assets/shaders/glitch_turret.wgsl` (trhání obrazu, rozkostičkované virus jádro, RGB rozpad, CRT řádkování) a jeho střela `assets/shaders/glitch_bullet.wgsl` (datový hrot s pixelovým chvostem, průhledné okolí). Oba shadery mají čas v uniformu a sdílené materiály `GlitchTurretMaterial` / `GlitchBulletMaterial` ve `src/fx.rs`; věž si vzhled vymění systémem `glitch_tower_visual_system` (platí i po upgradu, protože upgrade věž respawnuje).
+- Glitch Injector je nově **rychlý na krátkou vzdálenost**: damage 5, interval 0,30 s, dosah 1,20 políčka (dřív 6 / 0,65 / 1,75), jed 2 dps na 4 s zůstává.
+- Synergie: každý další Glitch Injector v dosahu dá **+10 % attack speed**, dva a víc navíc **+10 % dosahu**. Zaklád se bere z definice věže, takže se bonusy nekupí; počítají se jen věže stejné strany a systém ignoruje sebe sama.
+- **AFK Farma (druh 14) je z hry odebraná**: zmizela z balíčku i TEST nabídky, z katalogu věží, z výplaty za vlnu (`afk_farm_payout`), z popisů i z testů. ID 14 zůstává neobsazené, aby se neměnila ID ostatních věží.
+- Ověření: `cargo check` bez chyb, `cargo test` 54 testů (přibyl test synergie `glitch_injectors_speed_each_other_up_and_two_add_range`), oba WGSL shadery prošly parsováním i validací v naga. Vzhled ve hře ani na telefonu jsem neviděl.
+
+### 2026-12-05 – Načítání: 99 % je plošné a zamrazí podle ranku, nová ledová střela
+
+- `Loading: 99 %` (druh 8) má plošný útok: dostal splash 0,85 políčka, takže zasahuje víc creepů naráz.
+- Mrazení už není jen 25 % šance na R7: **za každý útok zamrazí až tolik cílů, kolik je rank** (R1 = 1, R2 = 2 … R7 = 7) na 1,2 s. Vybírají se cíle nejblíž zásahu, bossové s imunitu na stun se přeskakují. Zpomalení 25 % zůstává.
+- Střela má vlastní shader `assets/shaders/frost_bullet.wgsl` (ledový rampouch, proudící mrazivá mlha dozadu, jiskřičky, průhledné okolí). Materiál `FrostBulletMaterial` je vedle glitch materiálů ve `src/fx.rs` a čas se do něj píše každý snímek.
+- Opraveno přepínání materiálů v poolu střel: když se stejná entita použije pro jinou věž, odstraní se i materiály ostatních shaderů, aby po strele nezůstal starý efekt.
+- Popis věže a testy v `special.rs` srovnány s novým chováním.
+- Ověření: `cargo test` 55 testů, `cargo check` bez chyb, shader prošel parsováním i validací v naga. Vzhled ve hře neověřen.

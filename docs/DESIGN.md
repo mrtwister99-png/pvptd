@@ -2,7 +2,7 @@
 
 > **Hlavní zdroj pravdy je finální GDD „Meme TD 1v1 – Finální GDD“ (verze 1.0, zamknuto).** Tento dokument popisuje,
 > jak je GDD převedené do hry, co jsme k němu domluvili navíc a kde se kód od GDD zatím liší (sekce **7**).
-> Když se tento dokument a GDD rozcházejí a nejde o domluvenou odchylku, platí GDD. Poslední úprava: **2026-12-05** (mapa 7 × 16, velký počet G, svítící nabídka věží, kruh dosahu, upgrade zvětšuje dosah).
+> Když se tento dokument a GDD rozcházejí a nejde o domluvenou odchylku, platí GDD. Poslední úprava: **2026-12-05** (mapa 7 × 16, velký počet G, svítící nabídka věží, kruh dosahu, upgrade zvětšuje dosah, Glitch Injector a ledová střela Načítání: 99 % se shaderem, Clicker Farm = Cooked, AFK Farm odebrána).
 
 ## 1. Vize
 
@@ -14,7 +14,7 @@ Zápas trvá **20–30 min**: vyhrává, kdo dostane soupeře na 0 životů, neb
 
 - menu: **HRÁT → VS BOT / TEST**, **BALÍČEK** (vždy 4 Basic + 2 Special)
 - dvě pole 7 × 16, stavění bludiště, Hlídač Pepa hlídá průchodnost
-- 15 Basic + 10 Special věží (GDD 7 a 8), ranky 1–7 / 1–3 jen **upgradem za gold** (věže se nespojují)
+- 14 Basic + 10 Special věží (GDD 7 a 8), ranky 1–7 / 1–3 jen **upgradem za gold** (věže se nespojují)
 - **10 typů creepů** se schopnostmi (GDD 9), **vlny 1–30** z tabulky GDD 10, **6 bossů** (GDD 11)
 - **10 posílaných jednotek** (GDD 4.4) s limity, tick income bez capu, diamanty za bosse
 - **5 damage typů** (GDD 5), životy a sudden death po vlně 30 (GDD 2)
@@ -69,7 +69,7 @@ Zápas trvá **20–30 min**: vyhrává, kdo dostane soupeře na 0 životů, neb
 
 | Typ | Silný (125 %) proti | Slabý (75 %) proti | Věže |
 |---|---|---|---|
-| Fyzické | rychlým (Zoomer) | obrněným (Karen, Chad, Optimalizátor, Daňový Úřad) | Clicker Farma, Caps Lock, Bass Boost, Ctrl+Z, AFK Farma, „Skill issue.“, RGB přidává FPS, Těžař v prohlížeči, Desync |
+| Fyzické | rychlým (Zoomer) | obrněným (Karen, Chad, Optimalizátor, Daňový Úřad) | Cooked, Caps Lock, Bass Boost, Ctrl+Z, „Skill issue.“, RGB přidává FPS, Těžař v prohlížeči, Desync |
 | Průrazné | obrněným a bossům | štítům (AdBlock, Máma) | Firewall na jehlách, Aimbot.exe |
 | Magické | obrněným a regeneraci (Wi-Fi Upír) | magické odolnosti (Optimalizátor) | Wi-Fi pro hosty, Glitch Injector, Načítání: 99 %, Řetězovej mail, Zrušit Premium, Přihlas se znovu, Script Kiddie, Mod na powertripu, Vrátit odesílateli |
 | Výbušné | skupinám (splash) | bossům | Packet Bomb, CPU bez pasty, ZIP bomba |
@@ -142,28 +142,28 @@ HP mají creepové přímo z tabulky vln (sloupec „HP mod“ z GDD 9 se u vln 
 | Režim | Co to je |
 |---|---|
 | **VS BOT** | zápas 1v1 proti botovi podle pravidel výše |
-| **TEST** | hřiště: jen vlastní pole, všech 25 věží, neomezený gold i diamanty, životy se nepočítají, jednotky z panelu S kdykoli na vlastní pole bez limitu, VLNA +1 pošle další vlnu z tabulky, PRODAT = okamžitě ROZBÍT |
+| **TEST** | hřiště: jen vlastní pole, všech 24 věží, neomezený gold i diamanty, životy se nepočítají, jednotky z panelu S kdykoli na vlastní pole bez limitu, VLNA +1 pošle další vlnu z tabulky, PRODAT = okamžitě ROZBÍT |
 
-### Věže – katalog (15 Basic + 10 Special, názvy a staty ze stat-sheetu)
+### Věže – katalog (14 Basic + 10 Special, názvy a staty ze stat-sheetu)
 
 Staty R1: cena (g) / damage / interval útoku (s) / dosah (políčka). Všechny věže mají vlastní slabý útok, i ekonomické a podpůrné.
+Číslo 14 (bývalá AFK Farma) je z hry odebrané a zůstává neobsazené, aby se neměnila ID ostatních věží.
 
 | # | Věž (původně) | Typ | Staty R1 | Co dělá |
 |---|---|---|---|---|
 | 1 | Packet Bomb (Bramboromet) | výbušné | 60 / 18 / 1,20 / 2,00 | splash, na R7 15 % šance na stun 0,5 s |
-| 2 | Clicker Farma (Nerfka) | fyzické | 40 / 4 / 0,25 / 1,50 | rychlá střelba, +5 % rychlost za sousední Clicker Farmu |
+| 2 | Cooked (Nerfka) | fyzické | 40 / 4 / 0,25 / 1,50 | rychlá střelba, +5 % rychlost za sousední Cooked |
 | 3 | Caps Lock (Babička) | fyzické | 60 / 12 / 0,80 / 1,75 | každý 6. zásah 2× dmg + stun 1 s |
 | 4 | Wi-Fi pro hosty (Router) | magické | 60 / 7 / 0,70 / 2,00 | slow 12 %, na R7 disconnect 1,5 s |
 | 5 | Firewall na jehlách (Kaktus) | průrazné | 60 / 11 / 0,70 / 1,75 | snižuje armor, bleed |
 | 6 | CPU bez pasty (Toustovač) | výbušné | 80 / 12 / 1,10 / 1,75 | burn 8 dmg/s, na R7 exploze po smrti |
-| 7 | Glitch Injector (Muchomůrka) | magické | 60 / 6 / 0,65 / 1,75 | jed se stacky, po 5 stackách halucinace |
-| 8 | Načítání: 99 % (Mrazák) | magické | 80 / 8 / 0,95 / 2,00 | slow a freeze |
+| 7 | Glitch Injector (Muchomůrka) | magické | 60 / 5 / 0,30 / 1,20 | rychlý na krátkou vzdálenost, jed se stacky; +10 % attack speed za každý další Glitch Injector v dosahu, od 2 i +10 % dosahu; vlastní shader (vez i strela) |
+| 8 | Načítání: 99 % (Mrazák) | magické | 80 / 8 / 0,95 / 2,00 | plošný mraz: zpomalení 25 % a zamrazí až tolik cílů, kolik je rank (R1 = 1, R7 = 7) na 1,2 s; vlastní shader střely (ledový rampouch) |
 | 9 | Řetězovej mail (Tesla) | magické | 80 / 13 / 1,00 / 2,00 | chain 3 cíle, na R7 5 |
 | 10 | Aimbot.exe (Sniper) | průrazné | 100 / 42 / 1,80 / 3,25 | dlouhý dosah, kritika, poprava slabých |
 | 11 | ZIP bomba (Katapult) | výbušné | 100 / 38 / 2,00 / 2,50 | těžký splash |
 | 12 | Bass Boost 200 % (DJ) | fyzické | 80 / 10 / 0,85 / 1,75 | knockback, každých 10 s DROP |
 | 13 | Ctrl+Z (Pepa z Hospody) | fyzické | 80 / 9 / 1,00 / 1,75 | creep jde chvíli opačně po trase |
-| 14 | AFK Farma (Kasička) | fyzické | 100 / 4 / 1,20 / 1,25 | slabá obrana, každou 5. vlnu výplata 30 / 45 / 65 / 90 / 120 / 155 / 200 g podle ranku |
 | 15 | Zrušit Premium (Daňový úřad) | magické | 100 / 10 / 1,00 / 2,00 | cíl dostává +8 % dmg, ruší štít a heal |
 | 16 | Alt+F4 (Chuck Norris) | čisté | 240 / 45 / 1,50 / 2,00 | poprava pod 30 % HP, boss −20 % max HP |
 | 17 | „Skill issue.“ (Tchyně) | fyzické | 200 / 32 / 1,20 / 2,00 | kritika, −20 % max HP, stun bosse |

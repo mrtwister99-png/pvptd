@@ -89,10 +89,9 @@ pub fn spawn_deck_screen(mut commands: Commands, asset_server: Res<AssetServer>)
             row_gap: Val::Px(6.0),
             ..default()
         }).with_children(|sections| {
-            let basic_count = crate::constants::BASIC_TOWER_COUNT as u8;
-            for (title, color, kinds) in [
-                ("BASIC", Color::srgb(0.55, 0.8, 1.0), 1..=basic_count),
-                ("SPECIAL", Color::srgb(1.0, 0.85, 0.2), (basic_count + 1)..=ALL_TOWERS.len() as u8),
+            for (title, color, special) in [
+                ("BASIC", Color::srgb(0.55, 0.8, 1.0), false),
+                ("SPECIAL", Color::srgb(1.0, 0.85, 0.2), true),
             ] {
                 sections.spawn((Text::new(title), TextFont { font_size: 14.0, ..default() }, TextColor(color)));
                 sections.spawn(Node {
@@ -104,7 +103,9 @@ pub fn spawn_deck_screen(mut commands: Commands, asset_server: Res<AssetServer>)
                     max_width: Val::Px(470.0),
                     ..default()
                 }).with_children(|g| {
-                    for kind in kinds { deck_tower_button(g, &asset_server, kind); }
+                    for (kind, _) in ALL_TOWERS.iter().filter(|(kind, _)| crate::constants::is_special_tower(*kind) == special) {
+                        deck_tower_button(g, &asset_server, *kind);
+                    }
                 });
             }
         });

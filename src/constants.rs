@@ -33,13 +33,15 @@ pub const ROUND_MAX_SECS: f32 = 60.0;    // kolo skonci nejpozdeji po tolika sek
 pub const CREEP_BASE_SPEED: f32 = 85.0;
 pub const MAX_TOWER_LEVEL: u32 = 7;   // max rank Basic veze (upgrade za gold)
 pub const BASIC_TOWER_COUNT: usize = 15;
+pub const LAST_TOWER_KIND: u8 = 25; // nejvyssi ID veze (14 = AFK Farm je z hry odebrana, ID zustava neobsazene)
+pub const GLITCH_INJECTOR: u8 = 7; // vez se shaderovym vzhledem a synergii se sousedy
 pub const DECK_BASIC_SIZE: usize = 4;
 pub const DECK_SPECIAL_SIZE: usize = 2;
 pub const DECK_SIZE: usize = DECK_BASIC_SIZE + DECK_SPECIAL_SIZE;
 // vsechny veze, ze kterych se sklada balicek (druh, nazev)
-pub const ALL_TOWERS: [(u8, &str); 25] = [
+pub const ALL_TOWERS: [(u8, &str); 24] = [
     (1, "PACKET BOMB"),
-    (2, "CLICKER FARM"),
+    (2, "COOKED"),
     (3, "CAPS LOCK"),
     (4, "GUEST WI-FI"),
     (5, "NEEDLE FIREWALL"),
@@ -51,7 +53,6 @@ pub const ALL_TOWERS: [(u8, &str); 25] = [
     (11, "ZIP BOMB"),
     (12, "BASS BOOST 200%"),
     (13, "CTRL+Z"),
-    (14, "AFK FARM"),
     (15, "CANCEL PREMIUM"),
     (16, "ALT+F4"),
     (17, "SKILL ISSUE."),
@@ -66,7 +67,7 @@ pub const ALL_TOWERS: [(u8, &str); 25] = [
 ];
 
 pub fn is_special_tower(kind: u8) -> bool {
-    kind > BASIC_TOWER_COUNT as u8 && kind <= ALL_TOWERS.len() as u8
+    kind > BASIC_TOWER_COUNT as u8 && kind <= LAST_TOWER_KIND
 }
 
 pub fn tower_rank_cap(kind: u8) -> u32 {

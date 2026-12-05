@@ -53,7 +53,7 @@ Online soupeř pak bude jen jiná „strana“, kterou neřídí bot, ale síť.
 - [x] 10 jednotek z GDD, max 12 za vlnu a 2 Mini-Bossové.
 
 ### Krok 4 – výběr stavby a vylepšování
-- [x] Katalog 15 Basic + 10 Special věží; balíček obsahuje **vždy přesně 4 Basic a 2 Special** (`deck_is_complete`, testy).
+- [x] Katalog 14 Basic + 10 Special věží (AFK Farma odebrána 2026-12-05); balíček obsahuje **vždy přesně 4 Basic a 2 Special** (`deck_is_complete`, testy).
 - [x] Výběr typu věže v herním panelu; prázdné políčko postaví právě zvolený typ z balíčku.
 - [x] Vylepšení Basic věže za gold až na rank 7, Special až na rank 3; ceny a statistiky vycházejí z GDD.
 - [x] Stavba Special věže i každý její upgrade stojí jeden diamant (diamanty za bosse).
@@ -69,13 +69,13 @@ Online soupeř pak bude jen jiná „strana“, kterou neřídí bot, ale síť.
 
 ### Krok 6 – režimy hry
 - [x] Po HRÁT výběr **VS BOT** / **TEST** (ZPĚT vrátí hlavní menu).
-- [x] TEST: jen vlastní pole, všech 25 věží, neomezený gold a diamanty, životy se nepočítají, jednotky kdykoli na vlastní pole, tlačítko VLNA +1, okamžité ROZBÍT místo prodeje.
+- [x] TEST: jen vlastní pole, všech 24 věží, neomezený gold a diamanty, životy se nepočítají, jednotky kdykoli na vlastní pole, tlačítko VLNA +1, okamžité ROZBÍT místo prodeje.
 
 ### Krok 7 – vyvážení ke 30. vlně (nahrazeno GDD)
 - [x] Vlastní křivka vln a 34 jednotek (2026-11-28 dopoledne) – **nahrazena tabulkami z GDD** (krok 9).
 
 ### Krok 8 – historické simulace a ladění na telefonu
-- [x] Automatické testy: katalog 25 věží, ceny upgradů a diamanty Special, balíček, tabulky GDD (vlny, jednotky), income bez capu, životy od vlny 26, damage typy, rozhodnutí po vlně 30, Pepa.
+- [x] Automatické testy: katalog 24 věží, ceny upgradů a diamanty Special, balíček, tabulky GDD (vlny, jednotky), income bez capu, životy od vlny 26, damage typy, rozhodnutí po vlně 30, Pepa.
 - [x] Historická simulace bot vs bot na mapě 7 × 14 (2026-11-28) vybrala `MAP_HP_SCALE` = 0,2. Mapa je nyní 7 × 16; aktuální výchozí dosah je 1,0, nikoli tehdejších 0,5.
 - [ ] Hraním ověřit obtížnost a délku zápasu 20–30 min, případně doladit `MAP_HP_SCALE`.
 - [ ] GDD 15: kdy hráči dostanou první diamant, které věže se nepoužívají, jestli není tick 7 s moc hektický.

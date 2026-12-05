@@ -62,9 +62,7 @@ pub fn round_system(
             let reward = wave_def(wave.0).reward;
             for side in Side::ALL { sides.get_mut(side).gold += reward; }
             for t in towers.iter() {
-                if t.kind == crate::special::KASICKA {
-                    sides.get_mut(t.side).gold += gdd::afk_farm_payout(t.level, wave.0);
-                } else if t.kind == crate::special::DOGE_MINER {
+                if t.kind == crate::special::DOGE_MINER {
                     let st = sides.get_mut(t.side);
                     st.gold += gdd::browser_miner_payout(t.level);
                     if t.level >= 3 && !st.doge_moon_used {

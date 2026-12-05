@@ -201,8 +201,8 @@ pub fn spawn_tower(commands: &mut Commands, asset_server: &AssetServer, side: Si
         Tower { side, damage_min: def.dmg_min, damage_max: def.dmg_max, range: def.range, fire_rate, cooldown: 0.0, kind, col, row, level: rank, splash: def.splash, slow_per_hit: def.slow_per, slow_max: def.slow_max, push_chance: def.push_chance, push_dist: def.push_dist, dot_dps: def.dot_dps, dot_duration: def.dot_dur, chain_targets: def.chain, hit_count: 0, last_ability_wave: 0, dj_drop_timer: 10.0, invested },
     )).with_children(|p| {
         p.spawn((Text2d::new(format!("R{}", rank)), TextFont { font_size: 11.0, ..default() }, TextColor(Color::WHITE), Transform::from_xyz(0.0, -18.0, 1.0), TowerLevelText));
-        // vez bez ikony: zkratka nazvu doprostred ctverecku, at se daji rozeznat
-        if tower_icon_path(kind).is_none() {
+        // vez bez ikony: zkratka nazvu doprostred ctverecku, at se daji rozeznat (Glitch Injector ma shader, zadny text)
+        if tower_icon_path(kind).is_none() && kind != crate::constants::GLITCH_INJECTOR {
             p.spawn((Text2d::new(crate::constants::tower_tag(kind)), TextFont { font_size: 12.0, ..default() }, TextColor(Color::BLACK), Transform::from_xyz(0.0, 3.0, 1.0)));
         }
     });

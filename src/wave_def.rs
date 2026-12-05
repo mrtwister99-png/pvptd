@@ -214,13 +214,8 @@ pub const DIAMOND_GOLD: i32 = 400;   // boss, kdyz uz diamant nepotrebujes, da m
 // income za tick (base + sendy) se vyplaci cely, cap neni
 pub fn tick_income(income: i32) -> i32 { income.max(0) }
 
-// ekonomicke veze (stat-sheet): AFK Farma vyplati kazdou 5. vlnu podle ranku, Tezar v prohlizeci kazdou vlnu
-pub const AFK_FARM_PAYOUT: [i32; 7] = [30, 45, 65, 90, 120, 155, 200];
+// ekonomicka vez (stat-sheet): Tezar v prohlizeci vyplati kazdou vlnu
 pub const BROWSER_MINER_PAYOUT: [i32; 3] = [8, 14, 22];
-
-pub fn afk_farm_payout(rank: u32, wave: u32) -> i32 {
-    if wave % 5 == 0 { AFK_FARM_PAYOUT[(rank.clamp(1, 7) - 1) as usize] } else { 0 }
-}
 
 pub fn browser_miner_payout(rank: u32) -> i32 { BROWSER_MINER_PAYOUT[(rank.clamp(1, 3) - 1) as usize] }
 
@@ -400,10 +395,8 @@ mod tests {
     }
 
     #[test]
-    fn economy_towers_pay_by_rank() {
-        assert_eq!(afk_farm_payout(1, 5), 30);
-        assert_eq!(afk_farm_payout(7, 10), 200);
-        assert_eq!(afk_farm_payout(7, 11), 0);
+    fn economy_tower_pays_by_rank() {
+        assert_eq!(browser_miner_payout(1), 8);
         assert_eq!(browser_miner_payout(3), 22);
     }
 

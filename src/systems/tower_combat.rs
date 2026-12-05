@@ -51,14 +51,14 @@ fn attack_def(kind: u8) -> AttackDef {
         5 => AttackDef { speed: 400.0, size: Vec2::new(8.0, 8.0), size_per_level: 0.10, color: Color::srgb(0.3, 0.9, 0.3), image: None, rot_offset: 0.0, hit_radius: 24.0, slow: true, chain_radius: 150.0, chain_falloff: 0.75, push_speed: 500.0 },
         // Toustovac
         6 => AttackDef { speed: 900.0, size: Vec2::new(8.0, 8.0), size_per_level: 0.10, color: Color::srgb(0.3, 0.4, 1.0), image: None, rot_offset: 0.0, hit_radius: 26.0, slow: false, chain_radius: 150.0, chain_falloff: 0.75, push_speed: 500.0 },
-        // Muchomurka
-        7 => AttackDef { speed: 800.0, size: Vec2::new(10.0, 10.0), size_per_level: 0.10, color: Color::srgb(0.95, 0.9, 0.3), image: None, rot_offset: 0.0, hit_radius: 26.0, slow: false, chain_radius: 150.0, chain_falloff: 0.75, push_speed: 500.0 },
-        8 => AttackDef { speed: 700.0, size: Vec2::new(6.0, 22.0), size_per_level: 0.10, color: Color::srgb(0.2, 0.9, 0.9), image: None, rot_offset: 0.0, hit_radius: 26.0, slow: false, chain_radius: 150.0, chain_falloff: 0.75, push_speed: 500.0 },
+        // Glitch Injector: rychla datova strela se shaderem (assets/shaders/glitch_bullet.wgsl)
+        7 => AttackDef { speed: 1100.0, size: Vec2::new(54.0, 30.0), size_per_level: 0.06, color: Color::srgb(0.1, 0.85, 0.95), image: None, rot_offset: 0.0, hit_radius: 26.0, slow: false, chain_radius: 150.0, chain_falloff: 0.75, push_speed: 500.0 },
+        // Loading: 99%: ledovy rampouch se shaderem (assets/shaders/frost_bullet.wgsl), plosny mraz
+        8 => AttackDef { speed: 700.0, size: Vec2::new(48.0, 26.0), size_per_level: 0.05, color: Color::srgb(0.2, 0.9, 0.9), image: None, rot_offset: 0.0, hit_radius: 26.0, slow: false, chain_radius: 150.0, chain_falloff: 0.75, push_speed: 500.0 },
         10 => AttackDef { speed: 500.0, size: Vec2::new(14.0, 14.0), size_per_level: 0.10, color: Color::srgb(0.7, 0.1, 0.1), image: None, rot_offset: 0.0, hit_radius: 26.0, slow: false, chain_radius: 150.0, chain_falloff: 0.75, push_speed: 500.0 },
         11 => AttackDef { speed: 450.0, size: Vec2::new(9.0, 9.0), size_per_level: 0.10, color: Color::srgb(0.75, 0.35, 0.75), image: None, rot_offset: 0.0, hit_radius: 26.0, slow: false, chain_radius: 150.0, chain_falloff: 0.75, push_speed: 500.0 },
         12 => AttackDef { speed: 450.0, size: Vec2::new(9.0, 9.0), size_per_level: 0.10, color: Color::srgb(0.55, 0.2, 0.85), image: None, rot_offset: 0.0, hit_radius: 26.0, slow: false, chain_radius: 150.0, chain_falloff: 0.75, push_speed: 500.0 },
         13 => AttackDef { speed: 420.0, size: Vec2::new(10.0, 10.0), size_per_level: 0.10, color: Color::srgb(1.0, 0.65, 0.9), image: None, rot_offset: 0.0, hit_radius: 26.0, slow: false, chain_radius: 150.0, chain_falloff: 0.75, push_speed: 500.0 },
-        14 => AttackDef { speed: 600.0, size: Vec2::new(8.0, 8.0), size_per_level: 0.10, color: Color::srgb(0.9, 0.8, 0.6), image: None, rot_offset: 0.0, hit_radius: 24.0, slow: false, chain_radius: 150.0, chain_falloff: 0.75, push_speed: 500.0 },
         _ => AttackDef { speed: 550.0, size: Vec2::new(8.0, 8.0), size_per_level: 0.0, color: Color::srgb(1.0, 1.0, 0.8), image: None, rot_offset: 0.0, hit_radius: 26.0, slow: false, chain_radius: 150.0, chain_falloff: 0.75, push_speed: 500.0 },
     }
 }
@@ -75,6 +75,7 @@ pub fn tower_shoot(
     creeps: Query<(&Transform, Has<Air>), (With<Creep>, Without<Tower>)>,
     mut fx: ResMut<crate::fx::FxAssets>,
     mut glow_mats: ResMut<Assets<crate::fx::GlowMaterial>>,
+    glitch: Res<crate::fx::GlitchMats>,
 ) {
     if paused.0 { return; }
     let mut rng = rand::thread_rng();
@@ -107,7 +108,9 @@ pub fn tower_shoot(
 
         let atk = attack_def(tower.kind);
         let size = atk.size * (1.0 + atk.size_per_level * (tower.level as f32 - 1.0));
-        let angle = if atk.image.is_some() { dir.y.atan2(dir.x) + atk.rot_offset } else { 0.0 }; // strela leti rovne, natoceni staci nastavit jednou
+        // strely kreslene shaderem (Glitch Injector, Loading: 99%) musi byt natocene po smeru letu
+        let shader_bullet = matches!(tower.kind, crate::constants::GLITCH_INJECTOR | crate::special::MRAZAK);
+        let angle = if atk.image.is_some() || shader_bullet { dir.y.atan2(dir.x) + atk.rot_offset } else { 0.0 }; // strela leti rovne, natoceni staci nastavit jednou
         let mut shot_damage = (tower.damage_min + tower.damage_max) * 0.5 * mods.map_or(1.0, |m| m.dmg_mul);
         if tower.kind == crate::special::KATAPULT && tower.level >= 7 && rng.gen::<f32>() < 0.20 {
             shot_damage *= 2.0;
@@ -117,13 +120,21 @@ pub fn tower_shoot(
         match atk.image {
             Some(path) => {
                 let sprite = Sprite { image: tex_cache.entry(path).or_insert_with(|| asset_server.load(path)).clone(), custom_size: Some(size), ..default() };
-                commands.entity(b_ent).remove::<(Mesh2d, MeshMaterial2d<crate::fx::GlowMaterial>)>().insert(sprite);
+                commands.entity(b_ent).remove::<(Mesh2d, MeshMaterial2d<crate::fx::GlowMaterial>, MeshMaterial2d<crate::fx::GlitchBulletMaterial>, MeshMaterial2d<crate::fx::FrostBulletMaterial>)>().insert(sprite);
+            }
+            None if tower.kind == crate::constants::GLITCH_INJECTOR => {
+                tf.scale = Vec3::new(size.x, size.y, 1.0); // shader kresli hrot i chvost do celeho ctverce
+                commands.entity(b_ent).remove::<(Sprite, MeshMaterial2d<crate::fx::GlowMaterial>, MeshMaterial2d<crate::fx::FrostBulletMaterial>)>().insert((Mesh2d(glitch.quad.clone()), MeshMaterial2d(glitch.bullet.clone())));
+            }
+            None if tower.kind == crate::special::MRAZAK => {
+                tf.scale = Vec3::new(size.x, size.y, 1.0);
+                commands.entity(b_ent).remove::<(Sprite, MeshMaterial2d<crate::fx::GlowMaterial>, MeshMaterial2d<crate::fx::GlitchBulletMaterial>)>().insert((Mesh2d(glitch.quad.clone()), MeshMaterial2d(glitch.frost_bullet.clone())));
             }
             None => {
                 let s = (size.x.max(size.y) * 5.0).max(30.0); // zare je vetsi nez samotna strela
                 tf.scale = Vec3::new(s, s, 1.0);
                 let mat = fx.glow_for(tower.kind, atk.color, &mut glow_mats);
-                commands.entity(b_ent).remove::<Sprite>().insert((Mesh2d(fx.quad.clone()), MeshMaterial2d(mat)));
+                commands.entity(b_ent).remove::<(Sprite, MeshMaterial2d<crate::fx::GlitchBulletMaterial>, MeshMaterial2d<crate::fx::FrostBulletMaterial>)>().insert((Mesh2d(fx.quad.clone()), MeshMaterial2d(mat)));
             }
         }
         commands.entity(b_ent).insert((
@@ -282,6 +293,20 @@ pub fn bullet_hit(
                     add_frame_dmg(&mut frame_dmg, c_ent, c_pos, dmg, Color::srgb(1.0, 0.4, 0.1));
                 }
             }
+            // Loading: 99% - plosny mraz: zmrazi az tolik cilu, kolik je rank (R1 = 1, kazdy dalsi +1)
+            if bullet.kind == MRAZAK && bullet.level > 0 {
+                let mut frozen: Vec<(f32, Entity)> = near.iter()
+                    .filter(|(e, _)| bullet.hits_air || !air.contains(*e))
+                    .filter(|(e, _)| !resist_of(&creep_defs, *e).map_or(false, |r| r.stun_immune))
+                    .map(|(e, p)| (p.distance_squared(hit_pos), *e))
+                    .collect();
+                frozen.sort_by(|a, b| a.0.total_cmp(&b.0)); // nejblizsi k zasahu prvni
+                for (_, e) in frozen.into_iter().take(bullet.level as usize) {
+                    if let Some(mut ec) = commands.get_entity(e) {
+                        ec.try_insert(crate::components::StunDebuff { timer: Timer::from_seconds(1.2, TimerMode::Once) });
+                    }
+                }
+            }
         } else if let Ok((mut hp, mut max_hp, mut creep, cursed)) = creeps.get_mut(hit_ent) {
             let (reduction_flag, reduction) = match bullet.kind {
                 CHUCK_NORRIS if bullet.level >= 3 && creep.is_boss => (1, 0.20),
@@ -354,9 +379,6 @@ pub fn bullet_hit(
                 }
                 TROLLFACE if rng.gen::<f32>() < 0.25 => {
                     ec.try_insert(crate::components::Knockback { remaining: 2.0 * crate::constants::CELL, speed: 500.0 });
-                }
-                MRAZAK if bullet.level >= 7 && rng.gen::<f32>() < 0.25 => {
-                    ec.try_insert(crate::components::StunDebuff { timer: Timer::from_seconds(1.2, TimerMode::Once) });
                 }
                 TCHYNE if bullet.level >= 3 && creeps.get(hit_ent).map_or(false, |creep| creep.2.is_boss) => {
                     ec.try_insert(crate::components::StunDebuff { timer: Timer::from_seconds(3.0, TimerMode::Once) });
@@ -510,6 +532,38 @@ pub fn bullet_hit(
     }
 }
 
+// Glitch Injector: kazdy dalsi Glitch Injector v dosahu da +10 % attack speed, dva a vic i +10 % dosahu.
+// Zaklad se bere z definice veze, takze se nasobky v prubehu hry nekupí (kazdy snimek se prepocita znovu).
+// (attack speed nasobek, nasobek dosahu) pro dany pocet dalsich Glitch Injectoru v dosahu
+fn glitch_bonus(allies: usize) -> (f32, f32) {
+    (1.0 + 0.10 * allies as f32, if allies >= 2 { 1.10 } else { 1.0 })
+}
+
+pub fn glitch_synergy_system(mut towers: Query<(&Transform, &mut Tower)>) {
+    let mut injectors: Vec<(Side, Vec2)> = Vec::new();
+    for (tf, t) in towers.iter() {
+        if t.kind == crate::constants::GLITCH_INJECTOR {
+            injectors.push((t.side, tf.translation.truncate()));
+        }
+    }
+    if injectors.is_empty() { return; }
+    for (tf, mut t) in towers.iter_mut() {
+        if t.kind != crate::constants::GLITCH_INJECTOR { continue; }
+        let def = crate::tower_def::get_tower_def(t.kind, t.level);
+        let pos = tf.translation.truncate();
+        // pocitaji se jen jine veze stejne strany v dosahu teto veze
+        let allies = injectors.iter().filter(|(side, other)| {
+            *side == t.side && {
+                let d = other.distance(pos);
+                d > 1.0 && d <= def.range
+            }
+        }).count();
+        let (speed_mul, range_mul) = glitch_bonus(allies);
+        t.fire_rate = (1.0 / def.interval.max(0.1)) * speed_mul;
+        t.range = def.range * range_mul;
+    }
+}
+
 // Pred bullet_hit: prebuduje prostorovou mrizku creepu
 pub fn build_creep_grid(mut grid: ResMut<crate::resources::CreepGrid>, creeps: Query<(Entity, &Transform), With<Creep>>) {
     grid.clear();
@@ -533,8 +587,19 @@ pub fn setup_bullet_pool(mut commands: Commands, mut pool: ResMut<crate::resourc
 
 #[cfg(test)]
 mod tests {
-    use super::{dj_drop_ready, move_bullets};
+    use super::{dj_drop_ready, glitch_bonus, move_bullets};
     use bevy::prelude::*;
+
+    #[test]
+    fn glitch_injectors_speed_each_other_up_and_two_add_range() {
+        assert_eq!(glitch_bonus(0), (1.0, 1.0));
+        assert!((glitch_bonus(1).0 - 1.10).abs() < 0.001);
+        assert_eq!(glitch_bonus(1).1, 1.0); // jeden soused jen zrychli
+        assert!((glitch_bonus(2).0 - 1.20).abs() < 0.001); // dva = +20 % attack speed
+        assert!((glitch_bonus(2).1 - 1.10).abs() < 0.001); // a +10 % dosahu
+        assert!((glitch_bonus(3).0 - 1.30).abs() < 0.001);
+        assert!((glitch_bonus(3).1 - 1.10).abs() < 0.001); // dosah uz dal neroste
+    }
 
     #[test]
     fn dj_drop_triggers_on_elapsed_ten_second_intervals() {

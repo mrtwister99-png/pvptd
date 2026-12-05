@@ -81,13 +81,15 @@ fn base_tower_def(kind: u8) -> TowerDef {
     // staty R1 podle stat-sheetu (navrh k testovani): cena, damage, interval utoku (s), dosah a splash v polickach
     match kind {
         1 => make("Packet Bomb", 60, 18.0, 1.20, 2.00, 0.4, 0.0, 0.0, 0.0, 0, C::srgb(0.9, 0.6, 0.2)),
-        2 => make("Clicker Farm", 40, 4.0, 0.25, 1.50, 0.0, 0.0, 0.0, 0.0, 0, C::srgb(0.9, 0.3, 0.55)),
+        2 => make("Cooked", 40, 4.0, 0.25, 1.50, 0.0, 0.0, 0.0, 0.0, 0, C::srgb(0.9, 0.3, 0.55)),
         3 => make("Caps Lock", 60, 12.0, 0.80, 1.75, 0.0, 0.0, 0.0, 0.0, 0, C::srgb(0.7, 0.45, 0.25)),
         4 => make("Guest Wi-Fi", 60, 7.0, 0.70, 2.00, 0.0, 0.12, 0.0, 0.0, 0, C::srgb(0.2, 0.8, 0.9)),
         5 => make("Needle Firewall", 60, 11.0, 0.70, 1.75, 0.0, 0.0, 2.0, 3.0, 0, C::srgb(0.2, 0.7, 0.25)),
         6 => make("CPU Without Thermal Paste", 80, 12.0, 1.10, 1.75, 0.0, 0.0, 8.0, 3.0, 0, C::srgb(1.0, 0.35, 0.1)),
-        7 => make("Glitch Injector", 60, 6.0, 0.65, 1.75, 0.0, 0.0, 2.0, 5.0, 0, C::srgb(0.3, 0.75, 0.3)),
-        8 => make("Loading: 99%", 80, 8.0, 0.95, 2.00, 0.0, 0.25, 0.0, 0.0, 0, C::srgb(0.3, 0.7, 1.0)),
+        // rychla, ale jen na kratkou vzdalenost; +10 % attack speed za kazdy dalsi Glitch Injector v dosahu (2+ = i +10 % dosahu)
+        7 => make("Glitch Injector", 60, 5.0, 0.30, 1.20, 0.0, 0.0, 2.0, 4.0, 0, C::srgb(0.1, 0.85, 0.95)),
+        // plosny mraz: splash + zmrazi az `rank` cilu (R1 = 1, R7 = 7)
+        8 => make("Loading: 99%", 80, 8.0, 0.95, 2.00, 0.85, 0.25, 0.0, 0.0, 0, C::srgb(0.3, 0.7, 1.0)),
         9 => make("Chain Mail", 80, 13.0, 1.00, 2.00, 0.0, 0.0, 0.0, 0.0, 2, C::srgb(0.95, 0.85, 0.2)),
         10 => make("Aimbot.exe", 100, 42.0, 1.80, 3.25, 0.0, 0.0, 0.0, 0.0, 0, C::srgb(0.4, 0.5, 0.95)),
         11 => make("ZIP Bomb", 100, 38.0, 2.00, 2.50, 0.65, 0.0, 0.0, 0.0, 0, C::srgb(0.55, 0.4, 0.25)),
@@ -98,7 +100,6 @@ fn base_tower_def(kind: u8) -> TowerDef {
             def
         }
         13 => make("Ctrl+Z", 80, 9.0, 1.00, 1.75, 0.0, 0.0, 0.0, 0.0, 0, C::srgb(0.65, 0.4, 0.2)),
-        14 => make("AFK Farm", 100, 4.0, 1.20, 1.25, 0.0, 0.0, 0.0, 0.0, 0, C::srgb(0.95, 0.8, 0.15)),
         15 => make("Cancel Premium", 100, 10.0, 1.00, 2.00, 0.0, 0.0, 0.0, 0.0, 0, C::srgb(0.55, 0.45, 0.9)),
         16 => make("Alt+F4", 240, 45.0, 1.50, 2.00, 0.0, 0.0, 0.0, 0.0, 0, C::srgb(0.9, 0.2, 0.2)),
         17 => make("Skill issue.", 200, 32.0, 1.20, 2.00, 0.0, 0.0, 0.0, 0.0, 0, C::srgb(0.7, 0.2, 0.55)),
@@ -122,19 +123,18 @@ mod tests {
     fn roster_matches_the_stat_sheet() {
         let expected = [
             ("PACKET BOMB", 60, 18.0, 1.20, 2.00),
-            ("CLICKER FARM", 40, 4.0, 0.25, 1.50),
+            ("COOKED", 40, 4.0, 0.25, 1.50),
             ("CAPS LOCK", 60, 12.0, 0.80, 1.75),
             ("GUEST WI-FI", 60, 7.0, 0.70, 2.00),
             ("NEEDLE FIREWALL", 60, 11.0, 0.70, 1.75),
             ("CPU WITHOUT THERMAL PASTE", 80, 12.0, 1.10, 1.75),
-            ("GLITCH INJECTOR", 60, 6.0, 0.65, 1.75),
+            ("GLITCH INJECTOR", 60, 5.0, 0.30, 1.20),
             ("LOADING: 99%", 80, 8.0, 0.95, 2.00),
             ("CHAIN MAIL", 80, 13.0, 1.00, 2.00),
             ("AIMBOT.EXE", 100, 42.0, 1.80, 3.25),
             ("ZIP BOMB", 100, 38.0, 2.00, 2.50),
             ("BASS BOOST 200%", 80, 10.0, 0.85, 1.75),
             ("CTRL+Z", 80, 9.0, 1.00, 1.75),
-            ("AFK FARM", 100, 4.0, 1.20, 1.25),
             ("CANCEL PREMIUM", 100, 10.0, 1.00, 2.00),
             ("ALT+F4", 240, 45.0, 1.50, 2.00),
             ("SKILL ISSUE.", 200, 32.0, 1.20, 2.00),

@@ -11,7 +11,6 @@ pub const SNIPER: u8 = 10;
 pub const KATAPULT: u8 = 11;
 pub const DJ: u8 = 12;
 pub const PEPA: u8 = 13;
-pub const KASICKA: u8 = 14;
 pub const DANOVY_URAD: u8 = 15;
 pub const CHUCK_NORRIS: u8 = 16;
 pub const TCHYNE: u8 = 17;
@@ -36,13 +35,20 @@ pub fn special_ability_multiplier(rank: u32) -> f32 {
 pub fn describe(kind: u8, rank: u32) -> String {
     match kind {
         BRAMBOROMET => if rank >= 7 { "Explosive splash; R7: 15% chance to stun for 0.5s".into() } else { "Explosive splash".into() },
-        NERFKA => "+5% attack speed per adjacent Clicker Farm".into(),
+        NERFKA => "+5% attack speed per adjacent Cooked".into(),
         BABICKA => "Every 6th hit deals double damage and stuns for 1s".into(),
         ROUTER => if rank >= 7 { "Slows by 12%; R7 also stuns for 1.5s".into() } else { "Slows by 12%".into() },
         KAKTUS => if rank >= 7 { "Curses for +10% damage from tower hits; R7 bleed deals 10 DPS".into() } else { "Curses for +10% damage from tower hits; applies bleed".into() },
         TOUSTOVAC => if rank >= 7 { "Burns for 8 DPS over 3s; R7 adds a death explosion".into() } else { "Burns for 8 DPS over 3s".into() },
-        MUCHOMURKA => "Poison stacks; at 5 stacks, the target moves randomly for up to 2 tiles".into(),
-        MRAZAK => if rank >= 7 { "Slows by 25%; R7: 25% chance to freeze for 1.2s".into() } else { "Slows by 25%".into() },
+        MUCHOMURKA => "Fast but short range; poison stacks, at 5 stacks the target moves randomly up to 2 tiles; +10% attack speed per other Glitch Injector in range (2+ also +10% range)".into(),
+        MRAZAK => {
+            let targets = rank.clamp(1, 7);
+            if targets == 1 {
+                "Area attack: slows by 25% and freezes 1 target for 1.2s (upgrades freeze one more target each rank)".into()
+            } else {
+                format!("Area attack: slows by 25% and freezes up to {} targets for 1.2s", targets)
+            }
+        }
         TESLA => if rank >= 7 {
             "Chains to 5 targets; R7: 15% chance to stun for 0.5s".into()
         } else {
@@ -60,7 +66,6 @@ pub fn describe(kind: u8, rank: u32) -> String {
         } else {
             "20% chance to send the target up to 2 tiles in a random direction".into()
         },
-        KASICKA => format!("Pays {} gold every 5 waves", crate::wave_def::AFK_FARM_PAYOUT[(rank.clamp(1, 7) - 1) as usize]),
         DANOVY_URAD => "Curses for +8% damage from tower hits for 2s; removes shields and blocks healing while cursed".into(),
         CHUCK_NORRIS => if rank >= 3 {
             "True damage; executes below 30% HP; R3 reduces each boss's max HP by 20% once".into()
@@ -127,10 +132,10 @@ mod tests {
 
     #[test]
     fn descriptions_only_advertise_supported_rank_seven_effects() {
-        assert!(!describe(MRAZAK, 6).contains("freeze"));
+        assert!(describe(MRAZAK, 1).contains("freezes 1 target"));
+        assert!(!describe(MRAZAK, 1).contains("aura"));
         let frost_rank_seven = describe(MRAZAK, 7);
-        assert!(frost_rank_seven.contains("freeze"));
-        assert!(!frost_rank_seven.contains("aura"));
+        assert!(frost_rank_seven.contains("freezes up to 7 targets"));
 
         assert!(!describe(KAKTUS, 6).contains("10 DPS"));
         assert!(describe(KAKTUS, 7).contains("10 DPS"));
