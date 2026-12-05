@@ -11,6 +11,7 @@ use crate::tower_def::get_tower_def;
 #[derive(Component)] pub struct DeckDoneButton;
 #[derive(Component)] pub struct DeckCounterText;
 #[derive(Component)] pub struct DeckInfoText;
+#[derive(Component)] pub struct DeckHintText;
 
 // kolik Basic a kolik Special vezi je v balicku
 pub fn deck_counts(deck: &[u8]) -> (usize, usize) {
@@ -49,24 +50,30 @@ fn deck_tower_button(p: &mut ChildBuilder, asset_server: &AssetServer, kind: u8)
     let def = get_tower_def(kind, 1);
     p.spawn((
         Button,
-        Node { width: Val::Px(84.0), height: Val::Px(80.0), flex_direction: FlexDirection::Column, justify_content: JustifyContent::Center, align_items: AlignItems::Center, row_gap: Val::Px(4.0), border: UiRect::all(Val::Px(3.0)), ..default() },
+        Node { width: Val::Px(62.0), height: Val::Px(62.0), flex_direction: FlexDirection::Column, justify_content: JustifyContent::Center, align_items: AlignItems::Center, row_gap: Val::Px(3.0), border: UiRect::all(Val::Px(2.0)), ..default() },
         BackgroundColor(Color::srgb(0.18, 0.18, 0.2)),
         BorderColor(Color::NONE),
         DeckTowerButton(kind),
     )).with_children(|b| {
         match tower_icon_path(kind) {
-            Some(path) => { b.spawn((ImageNode::new(asset_server.load(path)), Node { width: Val::Px(40.0), height: Val::Px(40.0), ..default() })); }
+            Some(path) => { b.spawn((ImageNode::new(asset_server.load(path)), Node { width: Val::Px(26.0), height: Val::Px(26.0), ..default() })); }
             None => {
-                b.spawn((Node { width: Val::Px(36.0), height: Val::Px(36.0), justify_content: JustifyContent::Center, align_items: AlignItems::Center, ..default() }, BackgroundColor(def.color))).with_children(|sq| {
-                    sq.spawn((Text::new(crate::constants::tower_tag(kind)), TextFont { font_size: 11.0, ..default() }, TextColor(Color::BLACK)));
+                b.spawn((Node { width: Val::Px(26.0), height: Val::Px(26.0), justify_content: JustifyContent::Center, align_items: AlignItems::Center, ..default() }, BackgroundColor(def.color))).with_children(|sq| {
+                    sq.spawn((Text::new(crate::constants::tower_tag(kind)), TextFont { font_size: 9.0, ..default() }, TextColor(Color::BLACK)));
                 });
             }
         }
-        b.spawn((Text::new(def.name.to_uppercase()), TextFont { font_size: 10.0, ..default() }, TextColor(Color::WHITE)));
+        // nazev se zalamuje do sirky dlazdice, aby se vesel i na uzky displej telefonu
+        b.spawn(Node { width: Val::Px(56.0), justify_content: JustifyContent::Center, ..default() }).with_children(|n| {
+            n.spawn((Text::new(def.name.to_uppercase()), TextLayout::new_with_justify(JustifyText::Center), TextFont { font_size: 8.0, ..default() }, TextColor(Color::WHITE)));
+        });
     });
 }
 
-pub fn spawn_deck_screen(mut commands: Commands, asset_server: Res<AssetServer>) {
+pub fn spawn_deck_screen(mut commands: Commands, asset_server: Res<AssetServer>, insets: Res<crate::resources::SafeInsets>) {
+    // calounky musime respektovat i tady: systemove listy telefonu prekryvaji spodek obrazovky a HOTOVO pod nimi neslo zmacknout
+    let pad_top = insets.top + 4.0;
+    let pad_bottom = insets.bottom + 4.0;
     commands.spawn((
         Node {
             width: Val::Percent(100.0),
@@ -74,33 +81,34 @@ pub fn spawn_deck_screen(mut commands: Commands, asset_server: Res<AssetServer>)
             flex_direction: FlexDirection::Column,
             justify_content: JustifyContent::Center,
             align_items: AlignItems::Center,
-            row_gap: Val::Px(12.0),
+            row_gap: Val::Px(6.0),
+            padding: UiRect { left: Val::Px(8.0), right: Val::Px(8.0), top: Val::Px(pad_top), bottom: Val::Px(pad_bottom) },
             ..default()
         },
         BackgroundColor(Color::srgb(0.08, 0.08, 0.1)),
         DeckRoot,
     )).with_children(|p| {
-        p.spawn((Text::new("BALICEK"), TextFont { font_size: 36.0, ..default() }, TextColor(Color::srgb(1.0, 0.85, 0.2))));
-        p.spawn((Text::new(format!("Vyber {} Basic + {} Special", crate::constants::DECK_BASIC_SIZE, crate::constants::DECK_SPECIAL_SIZE)), TextFont { font_size: 16.0, ..default() }, TextColor(Color::WHITE), DeckCounterText));
+        p.spawn((Text::new("BALICEK"), TextFont { font_size: 26.0, ..default() }, TextColor(Color::srgb(1.0, 0.85, 0.2))));
+        p.spawn((Text::new(format!("Vyber {} Basic + {} Special", crate::constants::DECK_BASIC_SIZE, crate::constants::DECK_SPECIAL_SIZE)), TextFont { font_size: 13.0, ..default() }, TextColor(Color::WHITE), DeckCounterText));
         // dve skupiny vezi: Basic a Special maji vlastni nadpis i radek (zalamuje se podle sirky obrazovky)
         p.spawn(Node {
             flex_direction: FlexDirection::Column,
             align_items: AlignItems::Center,
-            row_gap: Val::Px(6.0),
+            row_gap: Val::Px(4.0),
             ..default()
         }).with_children(|sections| {
             for (title, color, special) in [
                 ("BASIC", Color::srgb(0.55, 0.8, 1.0), false),
                 ("SPECIAL", Color::srgb(1.0, 0.85, 0.2), true),
             ] {
-                sections.spawn((Text::new(title), TextFont { font_size: 14.0, ..default() }, TextColor(color)));
+                sections.spawn((Text::new(title), TextFont { font_size: 12.0, ..default() }, TextColor(color)));
                 sections.spawn(Node {
                     flex_direction: FlexDirection::Row,
                     flex_wrap: FlexWrap::Wrap,
                     justify_content: JustifyContent::Center,
-                    column_gap: Val::Px(10.0),
-                    row_gap: Val::Px(10.0),
-                    max_width: Val::Px(470.0),
+                    column_gap: Val::Px(6.0),
+                    row_gap: Val::Px(6.0),
+                    max_width: Val::Px(336.0),
                     ..default()
                 }).with_children(|g| {
                     for (kind, _) in ALL_TOWERS.iter().filter(|(kind, _)| crate::constants::is_special_tower(*kind) == special) {
@@ -111,18 +119,20 @@ pub fn spawn_deck_screen(mut commands: Commands, asset_server: Res<AssetServer>)
         });
         // popis veze, na kterou ukazujes / klepnes
         p.spawn((
-            Node { width: Val::Px(440.0), min_height: Val::Px(64.0), padding: UiRect::all(Val::Px(8.0)), ..default() },
+            Node { width: Val::Px(336.0), min_height: Val::Px(44.0), padding: UiRect::all(Val::Px(6.0)), ..default() },
             BackgroundColor(Color::srgba(0.0, 0.0, 0.0, 0.6)),
         )).with_children(|b| {
-            b.spawn((Text::new("Najed / klepni na vez pro popis"), TextFont { font_size: 12.0, ..default() }, TextColor(Color::srgb(0.85, 0.85, 0.85)), DeckInfoText));
+            b.spawn((Text::new("Najed / klepni na vez pro popis"), TextFont { font_size: 10.0, ..default() }, TextColor(Color::srgb(0.85, 0.85, 0.85)), DeckInfoText));
         });
+        // proc HOTOVO jeste nefunguje
+        p.spawn((Text::new(""), TextFont { font_size: 11.0, ..default() }, TextColor(Color::srgb(1.0, 0.55, 0.35)), DeckHintText));
         p.spawn((
             Button,
-            Node { width: Val::Px(200.0), height: Val::Px(56.0), justify_content: JustifyContent::Center, align_items: AlignItems::Center, ..default() },
+            Node { width: Val::Px(190.0), height: Val::Px(46.0), justify_content: JustifyContent::Center, align_items: AlignItems::Center, ..default() },
             BackgroundColor(Color::srgb(0.15, 0.6, 0.2)),
             DeckDoneButton,
         )).with_children(|b| {
-            b.spawn((Text::new("HOTOVO"), TextFont { font_size: 20.0, ..default() }, TextColor(Color::WHITE)));
+            b.spawn((Text::new("HOTOVO"), TextFont { font_size: 18.0, ..default() }, TextColor(Color::WHITE)));
         });
     });
 }
@@ -138,6 +148,7 @@ pub fn deck_input_system(
     mut deck: ResMut<Deck>,
     mut next: ResMut<NextState<AppState>>,
     mut q_info: Query<&mut Text, With<DeckInfoText>>,
+    mut q_hint: Query<&mut Text, (With<DeckHintText>, Without<DeckInfoText>)>,
 ) {
     for (i, b) in q_towers.iter() {
         // najeti mysi nebo klepnuti = ukazat popis veze
@@ -154,8 +165,19 @@ pub fn deck_input_system(
             if count < limit { deck.0.push(b.0); }
         }
     }
-    if q_done.iter().any(|i| *i == Interaction::Pressed) && deck_is_complete(&deck.0) {
-        next.set(AppState::Menu);
+    if q_done.iter().any(|i| *i == Interaction::Pressed) {
+        if deck_is_complete(&deck.0) {
+            next.set(AppState::Menu);
+        } else {
+            // rekni hraci, co jeste chybi (jinak se zda, ze tlacitko nereaguje)
+            let (basic, special) = deck_counts(&deck.0);
+            let mut missing = Vec::new();
+            if basic < crate::constants::DECK_BASIC_SIZE { missing.push(format!("{} Basic", crate::constants::DECK_BASIC_SIZE - basic)); }
+            if special < crate::constants::DECK_SPECIAL_SIZE { missing.push(format!("{} Special", crate::constants::DECK_SPECIAL_SIZE - special)); }
+            if missing.is_empty() { missing.push("jine veze (zadna dvakrat)".to_string()); }
+            let s = format!("Chybi: {}", missing.join(" + "));
+            for mut t in q_hint.iter_mut() { if t.0 != s { t.0 = s.clone(); } }
+        }
     }
 }
 
@@ -165,6 +187,7 @@ pub fn deck_display_system(
     mut q_towers: Query<(&DeckTowerButton, &mut BorderColor, &mut BackgroundColor), Without<DeckDoneButton>>,
     mut q_done: Query<&mut BackgroundColor, With<DeckDoneButton>>,
     mut q_text: Query<&mut Text, With<DeckCounterText>>,
+    mut q_hint: Query<&mut Text, (With<DeckHintText>, Without<DeckCounterText>)>,
 ) {
     for (b, mut border, mut bg) in q_towers.iter_mut() {
         let on = deck.0.contains(&b.0);
@@ -176,6 +199,8 @@ pub fn deck_display_system(
     for mut bg in q_done.iter_mut() { bg.0 = if full { Color::srgb(0.15, 0.6, 0.2) } else { Color::srgb(0.1, 0.2, 0.12) }; }
     let s = format!("Vybrano {}/{} Basic, {}/{} Special", basic, crate::constants::DECK_BASIC_SIZE, special, crate::constants::DECK_SPECIAL_SIZE);
     for mut t in q_text.iter_mut() { if t.0 != s { t.0 = s.clone(); } }
+    // kdyz je balicek plny, hlaska o chybejicich vezech zmizi
+    if full { for mut t in q_hint.iter_mut() { if !t.0.is_empty() { t.0.clear(); } } }
 }
 
 #[cfg(test)]

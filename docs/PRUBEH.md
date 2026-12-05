@@ -129,3 +129,10 @@
 - **Aimbot.exe** (druh 10): shader věže se zaměřovacím HUD kruhem, laserem a zlatým crit výstřelem každou třetí ránu a zlatá průrazná střela se sonic ringem.
 - Všechny shaderové materiály jsou v `src/fx.rs` (`ShaderMats`, 9 shaderů s časem v uniformu), věž si vzhled vymění `shader_tower_visual_system` a střely dostávají materiál v `tower_shoot`. Před novým vzhledem se z půjčené entity sundají všechny ostatní materiály, aby nezůstal starý efekt.
 - Ověření: `cargo check` bez chyb, `cargo test` 55 testů, všech 6 nových WGSL shaderů prošlo parsováním i validací v naga. Vzhled ve hře neověřen.
+
+### 2026-12-05 - BALICEK jde potvrdit i na telefonu
+
+- Obrazovka BALICEK respektuje bezpecne okraje (`SafeInsets`): obsah ma padding podle systemovych list, takze tlacitko HOTOVO uz nelezi pod navigacni listou telefonu.
+- Dylazdice vezi jsou kompaktnejsi (62x62, ikona 26, popis 8 px se zalamovanim do sirky), zmensen je i panel s popisem veze, aby se vsech 24 vezi veslo na jednu obrazovku v portrait rezimu.
+- Kdyz balicek neni plny (4 Basic + 2 Special, zadna vez dvakrat), objevi se u HOTOVO cervena hlaska s tim, co chybi; po doplneni zmizi a HOTOVO zezelená.
+- Overeno: `cargo check` bez chyb, `cargo test` 55 testu. Rozvrzeni na telefonu jsem nevidel.
