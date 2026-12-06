@@ -33,7 +33,7 @@ pub fn main() {
         .init_state::<AppState>()
         .add_systems(Startup, spawn_camera)
         .add_systems(Startup, autoplay_system)
-        .add_systems(Update, dev_screenshot_system.run_if(in_state(AppState::Playing)))
+        .add_systems(Update, dev_screenshot_system.run_if(in_state(AppState::Playing).or(in_state(AppState::DeckSelect))))
         .add_systems(Update, autoplay_exit_system.after(despawn_dead_and_count).after(round_system).run_if(in_state(AppState::Playing)))
         .add_systems(Update, sell_confirm_ui_system.after(keyboard_cursor_system).run_if(in_state(AppState::Playing)))
         .add_systems(OnEnter(AppState::Menu), spawn_menu)
@@ -238,6 +238,7 @@ fn autoplay_system(
         time.set_max_delta(std::time::Duration::from_millis(1000));
     }
     let Ok(v) = std::env::var("AUTOPLAY") else { return; };
+    if v == "deck" { next.set(AppState::DeckSelect); return; } // rovnou obrazovka BALICEK (kontrola vzhledu)
     if v == "test" { *mode = GameMode::Test; }
     let exit_on_game_over = std::env::var("AUTOPLAY_EXIT_ON_GAME_OVER")
         .map_or(false, |value| value == "1");
@@ -677,13 +678,10 @@ fn setup(
         p.spawn((Text::new(""), TextFont { font_size: 11.0, ..default() }, TextColor(Color::WHITE), TowerInfoText));
     });
 
-    // nabidka vezi k postaveni: nahore radek Basic vezi z balicku, pod nim Special veze
-    // (nejdriv ty z balicku, pak ostatni zamcene). V TEST rezimu vsech 35 vezi, radky se zalamuji po 9.
+    // nabidka vezi k postaveni: jen veze z balicku hrace - nahore 4 Basic, pod nimi 2 Special.
+    // V TEST rezimu je v balicku vsech 35 vezi, radky se zalamuji po 9.
     let basic_kinds: Vec<u8> = player_deck.iter().copied().filter(|k| !constants::is_special_tower(*k)).collect();
-    let mut special_kinds: Vec<u8> = player_deck.iter().copied().filter(|k| constants::is_special_tower(*k)).collect();
-    for (kind, _) in constants::ALL_TOWERS.iter() {
-        if constants::is_special_tower(*kind) && !special_kinds.contains(kind) { special_kinds.push(*kind); }
-    }
+    let special_kinds: Vec<u8> = player_deck.iter().copied().filter(|k| constants::is_special_tower(*k)).collect();
     let per_row = if test { 9 } else { 5 };
     let panel_w = per_row as f32 * 44.0 + (per_row as f32 - 1.0) * 6.0 + 12.0;
     commands.spawn((

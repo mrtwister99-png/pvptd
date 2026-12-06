@@ -87,6 +87,7 @@ Online soupeř pak bude jen jiná „strana“, kterou neřídí bot, ale síť.
 |---|---|
 | `AUTOPLAY=1` | přeskočí menu a rovnou spustí zápas VS BOT |
 | `AUTOPLAY=test` | přeskočí menu a rovnou spustí TEST |
+| `AUTOPLAY=deck` | přeskočí menu a otevře obrazovku BALÍČEK |
 | `AUTOPLAY_BOTH=1` | bot hraje i za tebe (bot proti botovi) |
 | `SIM_ENDLESS=1` | zápas neskončí při 0 životech (jde vidět, do kterého kola obrana stíhá) |
 | `GAME_SPEED=5` | hra běží 5× rychleji (simulace) |
