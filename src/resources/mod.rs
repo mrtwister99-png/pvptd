@@ -69,13 +69,14 @@ pub struct SideState {
     pub gold: i32,
     pub diamonds: i32,
     pub gold_boost_timer: f32,
-    pub doge_moon_used: bool,
     pub income: Income,
     pub lives: u32,
     pub grid: Grid,
     pub path: PathMap,
     pub builds: u32,   // kolik vezi uz postavil (cena dalsi stavby roste)
     pub deck: Vec<u8>, // balicek vezi (druhy), ze kterych stavba nahodne vybira
+    pub special_ranks: [u32; 5], // rank postavene Special budovy (0 = neni); pocita tower_aura_system z vezi na mape
+    pub income_frac: f32,        // zlomky goldu z procentniho bonusu income (Accounting Daemon), aby se neztracely
 }
 
 impl SideState {
@@ -84,13 +85,14 @@ impl SideState {
             gold: crate::constants::START_GOLD,
             diamonds: 0,
             gold_boost_timer: 0.0,
-            doge_moon_used: false,
             income: Income { amount: crate::wave_def::BASE_INCOME as f32, timer: Timer::from_seconds(crate::wave_def::INCOME_TICK_SECS, TimerMode::Repeating) },
             lives: crate::constants::START_LIVES,
             grid: Grid { blocked: [[false; COLS]; ROWS] },
             path: PathMap { dist: [[None; COLS]; ROWS] },
             builds: 0,
-            deck: vec![1, 2, 3, 4, 16, 17],
+            deck: DEFAULT_DECK.to_vec(),
+            special_ranks: [0; 5],
+            income_frac: 0.0,
         }
     }
 }
@@ -111,8 +113,10 @@ impl Sides {
 // balicek hrace vybrany v menu (BALICEK); pri startu zapasu se zkopiruje do SideState
 #[derive(Resource)]
 pub struct Deck(pub Vec<u8>);
+// vychozi balicek: cista frakce Programs (Document.txt, This PC, Recycle Bin, Hourglass) + Accounting Daemon a Toner Booster
+pub const DEFAULT_DECK: [u8; 6] = [7, 8, 9, 10, 31, 32];
 impl Default for Deck {
-    fn default() -> Self { Self(vec![1, 2, 3, 4, 16, 17]) }
+    fn default() -> Self { Self(DEFAULT_DECK.to_vec()) }
 }
 
 // ovladani klavesnici: Enter na prazdnem policku postavi, Enter na vezi ji vylepsi, S na vezi = prodat (okno ANO/NE)

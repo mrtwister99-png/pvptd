@@ -10,6 +10,7 @@ pub fn update_debuffs(
     mut q_slow: Query<(Entity, &mut SlowDebuff)>,
     mut q_stun: Query<(Entity, &mut StunDebuff)>,
     mut q_marks: Query<(Entity, &mut crate::components::Cursed)>,
+    mut q_backdoor: Query<(Entity, &mut crate::components::Marked)>,
     mut debuffs: ParamSet<(
         Query<(Entity, &Transform, &mut BurnDebuff, &mut Health, Option<&crate::components::DmgTarget>)>,
         Query<(Entity, &Transform, &mut PoisonDebuff, &mut Health, Option<&crate::components::DmgTarget>)>,
@@ -35,6 +36,9 @@ pub fn update_debuffs(
     for (e, mut c) in q_marks.iter_mut() {
         if c.timer.tick(time.delta()).finished() { if let Some(mut ec) = commands.get_entity(e) { ec.remove::<crate::components::Cursed>(); } }
     }
+    for (e, mut m) in q_backdoor.iter_mut() {
+        if m.timer.tick(time.delta()).finished() { if let Some(mut ec) = commands.get_entity(e) { ec.remove::<crate::components::Marked>(); } }
+    }
     for (e, tf, mut burn, mut hp, target) in debuffs.p0().iter_mut() {
         burn.timer.tick(time.delta());
         burn.tick.tick(time.delta());
@@ -52,7 +56,7 @@ pub fn update_debuffs(
         poison.timer.tick(time.delta());
         poison.tick.tick(time.delta());
         if poison.tick.just_finished() {
-            let dmg = poison.dps * 0.5 * target.map_or(1.0, |t| crate::wave_def::damage_mul(crate::constants::TOWER_POISON, &t.0));
+            let dmg = poison.dps * 0.5 * target.map_or(1.0, |t| crate::wave_def::damage_mul(crate::special::WORM, &t.0));
             hp.0 -= dmg;
             let jitter = Vec2::new(rand::thread_rng().gen_range(-6.0..6.0), rand::thread_rng().gen_range(0.0..8.0));
             spawn_damage_number(&mut commands, &mut pool, dmg, Color::srgb(0.4, 0.9, 0.3), Vec2::new(tf.translation.x + jitter.x, tf.translation.y + jitter.y + 18.0), 25.0, 0.7);

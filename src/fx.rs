@@ -101,17 +101,17 @@ pub struct ShaderMats {
 pub fn shader_tower(kind: u8) -> bool {
     matches!(
         kind,
-        crate::constants::GLITCH_INJECTOR
-            | crate::special::NERFKA
-            | crate::special::PEPA
-            | crate::special::SNIPER
-            | crate::special::MRAZAK
+        crate::special::DDOS_SWARM
+            | crate::special::POP_UP
+            | crate::special::COPYPASTA
+            | crate::special::CRT_MONITOR
+            | crate::special::HOURGLASS
     )
 }
 
 // strela, ktera se kresli shaderem
 pub fn shader_bullet(kind: u8) -> bool {
-    shader_tower(kind) || kind == crate::special::MRAZAK
+    shader_tower(kind)
 }
 
 // Poole střel a veze sdileji entity, takze se pred novym vzhledem musi sundat vsechny ostatni materialy.
@@ -201,22 +201,22 @@ fn shader_tower_visual_system(
         clear_turret_visual(&mut commands, e);
         // vlastni material pro kazdou vez: do time.y se pise uhel mireni
         match tower.kind {
-            crate::constants::GLITCH_INJECTOR => {
+            crate::special::DDOS_SWARM => {
                 let h = glitch_turrets.add(GlitchTurretMaterial { time: t });
                 owned.map.insert(e, TurretGfx::Glitch(h.clone()));
                 commands.entity(e).insert((MeshMaterial2d(h.clone()), TurretGfx::Glitch(h)));
             }
-            crate::special::NERFKA => {
+            crate::special::POP_UP => {
                 let h = cooked_turrets.add(CookedTurretMaterial { time: t });
                 owned.map.insert(e, TurretGfx::Cooked(h.clone()));
                 commands.entity(e).insert((MeshMaterial2d(h.clone()), TurretGfx::Cooked(h)));
             }
-            crate::special::PEPA => {
+            crate::special::COPYPASTA => {
                 let h = ctrlz_turrets.add(CtrlZTurretMaterial { time: t });
                 owned.map.insert(e, TurretGfx::CtrlZ(h.clone()));
                 commands.entity(e).insert((MeshMaterial2d(h.clone()), TurretGfx::CtrlZ(h)));
             }
-            crate::special::MRAZAK => {
+            crate::special::HOURGLASS => {
                 let h = loading_turrets.add(LoadingTurretMaterial { time: t });
                 owned.map.insert(e, TurretGfx::Loading(h.clone()));
                 commands.entity(e).insert((MeshMaterial2d(h.clone()), TurretGfx::Loading(h)));

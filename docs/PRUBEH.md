@@ -181,3 +181,17 @@
 
 - Nabidka vezi ve hre ma dva oddily: v prvnim radku Basic veze z balicku, pod nimi Special veze (nejdriv dve z balicku, pak ostatni zamcene). Drive byly v jednom zalamovanem seznamu, takze se Basic a Special michaly v jednom radku. V TEST rezimu plati totez, radky se zalamuji po 9.
 - Overeno: `cargo test` 56 testu, screenshot VS BOT na PC (radek 4 Basic, pod nim 2 radky Special).
+
+### 2026-12-06 - Nove veze "Toner Defence" (5 frakci x 6 + 5 Special), posilani bez limitu
+
+- Cely seznam vezi nahrazen navrhem "Toner Defence" (verze 1): 5 frakci (Trolls, Programs, Antivirus, Viruses, Hardware) po 6 Basic vezich v poradi zaklad / boss / skupina / slow / DoT / power-up (ID 1-30) a 5 globalnich Special budov (ID 31-35). Staty a schopnosti jsou v DESIGN.md (katalog vezi).
+- Balicek dal 4 Basic + 2 Special, Basic z libovolnych frakci. Frakcni bonus podle poctu ruznych typu jedne frakce v balicku: 2 = +2 %, 3 = +3 %, 4 = +5 % damage.
+- Basic ma 7 ranku: cena kroku 1 / 1,5 / 2 / 2,5 / 3 / 4 x cena R1 (do R7 celkem 15x), DPS x15,63, utoky/s x1,85, dosah x1,25. Slow a power-upy rostou do 1,25x.
+- Special budovy maji jen 3 ranky (+4 / +7 / +10 %) a plati globalne pro vsechny vlastni veze: Accounting Daemon (income), Toner Booster (damage), Network Repeater (dosah), Clock Generator (utoky/s), Express Router (rychlost poslanych jednotek, zamkne se pri odeslani). Na mape jen 1 kopie od kazde; stavba i upgrade dal stoji diamant.
+- Novy boj: rezimy cileni (nejblizsi / nejsilnejsi / nejslabsi / nezpomaleny / bez DoT), veze s bonusem za stejny cil ho drzi, splash s podilem rany a limitem cilu, multishot (DDoS Swarm), plosny slow, DoT se silnejsi hodnotou a obnovenim, znacka Backdooru, power-upy na nejblizsi utocne veze (stejny druh se nescita, strop +30 %).
+- Posilani: limit 12 jednotek a 2 mini-bossu za vlnu zrusen, posila se kolik chces. Income jednotek je ted 1-10 podle poradi (First! +1, Rush B +2 ... L + ratio +10).
+- Shadery zustaly, presly na nove veze: Pop-up (Cooked), DDoS Swarm (Glitch Injector), Copypasta (Ctrl+Z), CRT Monitor (Aimbot.exe), Hourglass (Loading: 99%). Stare schopnosti (mraz Loading 99 %, DJ drop, teleporty, poprava, Browser Miner) jsou z kodu pryc.
+- Obrazovka BALICEK: veze po frakcich (1 radek = 1 frakce), pod nimi Special; popis ukazuje frakci, roli, cenu a staty R1 / R7.
+- Dosah: navrh pocita s vetsi mapou, dosahy se na lajne 7 x 16 nasobi 0,85 (`TOWER_RANGE_SCALE`). Simulace bot proti botovi (pruniky obou stran ve vlnach 10-21): pri 0,65 10-88 na vlnu (horsi nez stare veze), pri 0,85 0-18, pri 1,0 0-25; stare veze 13-38. Vlny 1-9 propousti boti hodne u vsech verzi (i u starych vezi), vlny 26-30 jsou tezke (45-86).
+- Zjednoduseni proti navrhu jsou vypsana v DESIGN.md pod katalogem vezi.
+- Overeno: `cargo build` bez warningu, `cargo test` 60 testu (staty R1/R7, ceny ranku, frakcni bonus, power-upy a jejich strop, cileni, bonusy za stejny cil / bosse / vzdalenost, income bonus se zlomky, 1 kopie Special, income sendu 1-10), screenshot TEST + SHADER_DEMO na PC. Na telefonu ani v rucni hre jsem to nehral.

@@ -61,16 +61,6 @@ pub fn round_system(
             // gold za prezitou vlnu (GDD 10) + ekonomicke veze
             let reward = wave_def(wave.0).reward;
             for side in Side::ALL { sides.get_mut(side).gold += reward; }
-            for t in towers.iter() {
-                if t.kind == crate::special::DOGE_MINER {
-                    let st = sides.get_mut(t.side);
-                    st.gold += gdd::browser_miner_payout(t.level);
-                    if t.level >= 3 && !st.doge_moon_used {
-                        st.doge_moon_used = true;
-                        st.gold_boost_timer = 10.0;
-                    }
-                }
-            }
             println!("Kolo {} skonceno, +{}G za prezitou vlnu, pauza {} s", wave.0, reward, ROUND_PAUSE_SECS);
             // konec 30. vlny: vic zivotu vyhrava, pri shode vic zpusobenych leaku, pak rychlejsi zabiti posledniho bosse,
             // jinak sudden death (dalsi leak = konec)
@@ -128,6 +118,7 @@ pub struct CreepSpec {
     pub sent: bool,
     pub copy: bool,      // kopie Kopirovaciho Bota uz se dal nekopiruje
     pub pos: Vec2,
+    pub speed_bonus: f32, // poslana jednotka: + rychlost od Express Routeru (zamcena pri odeslani)
 }
 
 // vytvori creepa podle GDD: telo (obrazek), HP bar, schopnosti podle typu / bosse
@@ -141,7 +132,7 @@ pub fn spawn_creep(commands: &mut Commands, assets: &CreepAssets, meshes: &mut A
     };
     let mut ec = commands.spawn((
         Transform::from_xyz(s.pos.x, s.pos.y, 4.0),
-        Creep { is_boss: s.boss.is_some(), is_mega: false, max_hp_reductions: 0, base_radius: radius, speed_mul: speed, leak_cost: s.leak, kill_gold: s.kill_gold },
+        Creep { is_boss: s.boss.is_some(), is_mega: false, base_radius: radius, speed_mul: speed * (1.0 + s.speed_bonus), leak_cost: s.leak, kill_gold: s.kill_gold },
         CreepMainCircle,
         Health(s.hp),
         MaxHealth(s.hp),
@@ -165,7 +156,7 @@ pub fn spawn_creep(commands: &mut Commands, assets: &CreepAssets, meshes: &mut A
     if let Some(b) = s.boss {
         let r = gdd::BOSS_AURA_RADIUS * CELL;
         let aura = |rate: f32, dmg: f32, every: f32, stun: f32, single: bool| TowerAura { radius: r, random_target: 0.0, dmg_mul: dmg, range_mul: 1.0, rate_mul: rate, stomp_every: every, stomp_stun: stun, stomp_single: single, timer: Timer::from_seconds(every.max(0.1), TimerMode::Repeating) };
-        ec.insert((Resist { stun_immune: false, push: 0.5, slow: 0.0 }, Boss { kind: b, a: Timer::from_seconds(gdd::UCITEL_GUARD.0, TimerMode::Repeating), b: Timer::from_seconds(gdd::MAMA_SUMMON_EVERY, TimerMode::Repeating), phase: 1, guard_left: 0.0 }));
+        ec.insert((Resist { slow: 0.0 }, Boss { kind: b, a: Timer::from_seconds(gdd::UCITEL_GUARD.0, TimerMode::Repeating), b: Timer::from_seconds(gdd::MAMA_SUMMON_EVERY, TimerMode::Repeating), phase: 1, guard_left: 0.0 }));
         match b {
             BossKind::Ucitel => { ec.insert(aura(gdd::UCITEL_TOWER_SLOW, 1.0, 0.0, 0.0, false)); }
             BossKind::Sef => { ec.insert((Enrage { hp_frac: gdd::SEF_ENRAGE.0, speed_bonus: gdd::SEF_ENRAGE.1, size_bonus: 0.0, flash: Color::srgba(1.0, 0.1, 0.1, 0.65) }, SpeedAura { bonus: gdd::SEF_SPEED_AURA, radius: r })); }
@@ -226,7 +217,7 @@ pub fn spawn_round_wave(commands: &mut Commands, meshes: &mut Assets<Mesh>, mate
             let x = side.lane_x() + rng.gen_range(-LANE_W * 0.35..LANE_W * 0.35);
             let y = LANE_Y + LANE_H / 2.0 + SPAWN_ABOVE + i as f32 * 20.0 + rng.gen_range(-6.0..6.0);
             let kill_gold = if boss.is_some() { gdd::BOSS_KILL_GOLD } else { creep_def(t).kill_gold };
-            spawn_creep(commands, assets, meshes, materials, asset_server, side, CreepSpec { ctype: t, role, boss, hp, leak, kill_gold, sent: false, copy: false, pos: Vec2::new(x, y) });
+            spawn_creep(commands, assets, meshes, materials, asset_server, side, CreepSpec { ctype: t, role, boss, hp, leak, kill_gold, sent: false, copy: false, pos: Vec2::new(x, y), speed_bonus: 0.0 });
         }
     }
 }
@@ -338,13 +329,14 @@ pub fn shield_system(
 }
 
 // regenerace Wi-Fi Upira: kdyz 2 s nedostal zasah, leci 1,5 % max HP za sekundu
-pub fn regen_system(time: Res<Time>, paused: Res<WavePaused>, mut q: Query<(&mut Health, &MaxHealth, &mut Regen), Without<crate::components::Cursed>>) {
+pub fn regen_system(time: Res<Time>, paused: Res<WavePaused>, mut q: Query<(&mut Health, &MaxHealth, &mut Regen, Option<&BurnDebuff>), Without<crate::components::Cursed>>) {
     if paused.0 { return; }
     let dt = time.delta_secs();
-    for (mut hp, max_hp, mut r) in q.iter_mut() {
+    for (mut hp, max_hp, mut r, burn) in q.iter_mut() {
         if hp.0 < r.prev - 0.001 { r.idle = 0.0; } else { r.idle += dt; }
         if r.idle >= gdd::WIFI_REGEN_IDLE && hp.0 > 0.0 && hp.0 < max_hp.0 {
-            hp.0 = (hp.0 + max_hp.0 * gdd::WIFI_REGEN * dt).min(max_hp.0);
+            let cut = 1.0 - burn.map_or(0.0, |b| b.regen_cut); // Quarantine snizi regeneraci
+            hp.0 = (hp.0 + max_hp.0 * gdd::WIFI_REGEN * cut * dt).min(max_hp.0);
         }
         r.prev = hp.0;
     }
@@ -426,7 +418,7 @@ pub fn boss_system(
                     // privola maleho Kopirovaciho Bota (20 % HP maleho creepa vlny)
                     let small = wave_def(wave.0.max(1)).small.2 * gdd::map_hp_scale();
                     let pos = tf.translation.truncate() + Vec2::new(0.0, 20.0);
-                    spawn_creep(&mut commands, &assets, &mut meshes, &mut materials, &asset_server, side, CreepSpec { ctype: CreepType::KopirBot, role: CreepRole::Small, boss: None, hp: small * gdd::KOPIR_COPY_HP, leak: gdd::LEAK_SMALL, kill_gold: 1, sent: false, copy: true, pos });
+                    spawn_creep(&mut commands, &assets, &mut meshes, &mut materials, &asset_server, side, CreepSpec { ctype: CreepType::KopirBot, role: CreepRole::Small, boss: None, hp: small * gdd::KOPIR_COPY_HP, leak: gdd::LEAK_SMALL, kill_gold: 1, sent: false, copy: true, pos, speed_bonus: 0.0 });
                 } else if phase == 2 {
                     let add = max_hp.0 * gdd::MAMA_SHIELD.1;
                     match shield {
@@ -587,7 +579,7 @@ pub fn despawn_dead_and_count(
             if copies {
                 for i in 0..gdd::KOPIR_COPIES {
                     let off = Vec2::new(if i == 0 { -8.0 } else { 8.0 }, 4.0);
-                    spawn_creep(&mut commands, &assets, &mut meshes, &mut materials, &asset_server, side, CreepSpec { ctype: CreepType::KopirBot, role: CreepRole::Small, boss: None, hp: max_hp.0 * gdd::KOPIR_COPY_HP, leak: gdd::LEAK_SMALL, kill_gold: if sent { 0 } else { 1 }, sent, copy: true, pos: pos + off });
+                    spawn_creep(&mut commands, &assets, &mut meshes, &mut materials, &asset_server, side, CreepSpec { ctype: CreepType::KopirBot, role: CreepRole::Small, boss: None, hp: max_hp.0 * gdd::KOPIR_COPY_HP, leak: gdd::LEAK_SMALL, kill_gold: if sent { 0 } else { 1 }, sent, copy: true, pos: pos + off, speed_bonus: 0.0 });
                 }
             }
             // gold dostane ten, na ci lajne creep padl; poslane jednotky gold nedavaji
@@ -706,23 +698,20 @@ pub fn freeze_system(
     }
 }
 
-pub fn can_send(stats: &MatchStats, side: Side, kind: u8) -> bool {
-    stats.sends[side.idx()] < gdd::MAX_SENDS_PER_WAVE
-        && (!send_def(kind).mini_boss || stats.mini_bosses[side.idx()] < gdd::MAX_MINI_BOSSES_PER_WAVE)
-}
-
-// zaplati, zapocita limit a income (vyplati se az pri dalsim ticku) a posle jednotku na lajnu `target`
+// zaplati, zapocita income (vyplati se az pri dalsim ticku) a posle jednotku na lajnu `target`.
+// Rychlost od Express Routeru se zamkne pri odeslani (pozdejsi upgrade uz jednotku nezrychli).
 pub fn send_unit(commands: &mut Commands, assets: &CreepAssets, meshes: &mut Assets<Mesh>, materials: &mut Assets<ColorMaterial>, asset_server: &AssetServer, sides: &mut Sides, stats: &mut MatchStats, from: Side, target: Side, kind: u8, wave: u32) {
     let def = send_def(kind);
     let st = sides.get_mut(from);
     st.gold -= def.cost;
     st.income.amount += def.income as f32;
+    let speed_bonus = crate::tower_def::special_bonus(st.special_ranks[(crate::special::EXPRESS_ROUTER - crate::special::ACCOUNTING_DAEMON) as usize]);
     stats.sends[from.idx()] += 1;
     if def.mini_boss { stats.mini_bosses[from.idx()] += 1; }
     let x = target.lane_x() + rand::thread_rng().gen_range(-LANE_W * 0.35..LANE_W * 0.35);
     let pos = Vec2::new(x, LANE_Y + LANE_H / 2.0 + SPAWN_ABOVE);
     let role = if def.mini_boss { CreepRole::MiniBoss } else if def.leak >= 2 { CreepRole::Big } else { CreepRole::Small };
-    spawn_creep(commands, assets, meshes, materials, asset_server, target, CreepSpec { ctype: def.creep, role, boss: None, hp: send_hp(kind, wave) * gdd::map_hp_scale(), leak: def.leak, kill_gold: 0, sent: true, copy: false, pos });
+    spawn_creep(commands, assets, meshes, materials, asset_server, target, CreepSpec { ctype: def.creep, role, boss: None, hp: send_hp(kind, wave) * gdd::map_hp_scale(), leak: def.leak, kill_gold: 0, sent: true, copy: false, pos, speed_bonus });
 }
 
 // klepnuti na jednotku v panelu S: odesle se az PO PUSTENI prstu (a jen kdyz se prst netahl = neposouval panel)
@@ -779,10 +768,6 @@ pub fn send_unit_system(
         let gold = sides.get(Side::Player).gold;
         if gold < def.cost {
             show!(format!("Malo goldu na {}: potreba {}G, mas {}G", def.name, def.cost, gold));
-            continue;
-        }
-        if !can_send(&stats, Side::Player, kind) {
-            show!(format!("Limit posilani v teto vlne (max {} za vlnu, mini-bossu {})", gdd::MAX_SENDS_PER_WAVE, gdd::MAX_MINI_BOSSES_PER_WAVE));
             continue;
         }
         send_unit(&mut commands, &assets, &mut meshes, &mut materials, &asset_server, &mut sides, &mut stats, Side::Player, Side::Bot, kind, wave.0);
@@ -1104,16 +1089,63 @@ pub fn pepa_system(
 }
 
 
-// Creeps and support towers modify tower stats through TowerMods.
+// power-upy (Hype Chat, Shortcut.lnk, Security Update, Power Supply): kazdy da svym nejblizsim utocnym vezim v dosahu bonus.
+// Stejny druh power-upu se na jedne vezi nescita (bere se nejsilnejsi), ruzne druhy se sectou, ale nejvys +30 % na stat.
+pub const SUPPORT_CAP: f32 = 0.30;
+
+// vstup: (entita, pozice, strana, druh, dosah, rank); vystup: entita -> [+damage, +dosah, +attack speed]
+pub fn support_bonuses(towers: &[(Entity, Vec2, Side, u8, f32, u32)]) -> std::collections::HashMap<Entity, [f32; 3]> {
+    use crate::tower_def::SupportStat;
+    // (cil, stat, druh power-upu, procenta)
+    let mut grants: Vec<(Entity, usize, u8, f32)> = Vec::new();
+    let mut near: Vec<(Entity, f32)> = Vec::new();
+    for &(s_ent, s_pos, s_side, s_kind, s_range, s_level) in towers {
+        if !crate::special::is_support(s_kind) { continue; }
+        let x = crate::tower_def::get_tower_def(s_kind, s_level).extra;
+        let stat = match x.support { SupportStat::Dmg => 0, SupportStat::Range => 1, SupportStat::Rate => 2, SupportStat::None => continue };
+        near.clear();
+        for &(e, pos, side, kind, _, _) in towers {
+            // jen jine utocne veze stejne strany (power-up neposiluje jiny power-up ani Special)
+            if e == s_ent || side != s_side || !crate::special::shoots(kind) || crate::special::is_support(kind) { continue; }
+            let d = pos.distance(s_pos);
+            if d <= s_range { near.push((e, d)); }
+        }
+        near.sort_by(|a, b| a.1.total_cmp(&b.1));
+        for &(e, _) in near.iter().take(x.support_count as usize) { grants.push((e, stat, s_kind, x.support_pct)); }
+    }
+    let mut best: std::collections::HashMap<(Entity, usize, u8), f32> = std::collections::HashMap::new();
+    for (e, stat, kind, pct) in grants {
+        let v = best.entry((e, stat, kind)).or_insert(0.0);
+        *v = v.max(pct);
+    }
+    let mut out: std::collections::HashMap<Entity, [f32; 3]> = std::collections::HashMap::new();
+    for ((e, stat, _), pct) in best {
+        let b = out.entry(e).or_insert([0.0; 3]);
+        b[stat] = (b[stat] + pct).min(SUPPORT_CAP);
+    }
+    out
+}
+
+// Bossove (aury, omraceni), frakcni bonus, power-upy a globalni Special budovy meni staty vezi pres TowerMods.
 pub fn tower_aura_system(
     mut commands: Commands,
     time: Res<Time>,
     paused: Res<WavePaused>,
+    mut sides: ResMut<Sides>,
     mut stomps: Local<Vec<(Vec2, f32, f32, bool)>>, // (stred, radius, sekundy omraceni, jen 1 nahodna vez) pro tento snimek
-    mut auras: Query<(&Transform, &mut TowerAura), Without<crate::components::Cursed>>, // Karen umlci schopnosti bosse
+    mut auras: Query<(&Transform, &mut TowerAura), Without<crate::components::Cursed>>,
     mut towers: Query<(Entity, &Transform, &Tower, Option<&mut TowerMods>)>,
-    supports: Query<(Entity, &Transform, &Tower)>,
 ) {
+    // ranky postavenych Special budov (globalni bonusy, limit 1 kopie)
+    let mut ranks = [[0u32; 5]; 2];
+    let mut list: Vec<(Entity, Vec2, Side, u8, f32, u32)> = Vec::new();
+    for (e, tf, t, _) in towers.iter() {
+        if let Some(i) = crate::special::special_index(t.kind) { ranks[t.side.idx()][i] = ranks[t.side.idx()][i].max(t.level); }
+        list.push((e, tf.translation.truncate(), t.side, t.kind, t.range, t.level));
+    }
+    for side in Side::ALL {
+        if sides.get(side).special_ranks != ranks[side.idx()] { sides.get_mut(side).special_ranks = ranks[side.idx()]; }
+    }
     if paused.0 { return; }
     let dt = time.delta_secs();
     stomps.clear();
@@ -1123,13 +1155,15 @@ pub fn tower_aura_system(
             if a.timer.just_finished() { stomps.push((tf.translation.truncate(), a.radius, a.stomp_stun, a.stomp_single)); }
         }
     }
-    // stomp na 1 nahodnou vez (Danovy Urad, Mama): predem vybrat, kterou
+    // stomp na 1 nahodnou vez (License Audit, Mom): predem vybrat, kterou
     let mut single_hits: Vec<(Entity, f32)> = Vec::new();
     for &(c, r, s, single) in stomps.iter() {
         if !single { continue; }
-        let candidates: Vec<Entity> = towers.iter().filter(|(_, t_tf, _, _)| t_tf.translation.truncate().distance(c) <= r).map(|(e, _, _, _)| e).collect();
+        let candidates: Vec<Entity> = list.iter().filter(|t| t.1.distance(c) <= r).map(|t| t.0).collect();
         if !candidates.is_empty() { single_hits.push((candidates[rand::thread_rng().gen_range(0..candidates.len())], s)); }
     }
+    // power-upy (procenta podle ranku podpurne veze)
+    let bonuses = support_bonuses(&list);
     for (t_ent, t_tf, tower, mods) in towers.iter_mut() {
         let Some(mut mods) = mods else {
             if let Some(mut ec) = commands.get_entity(t_ent) { ec.try_insert(TowerMods::default()); } // vez dostane komponentu, pocita se od pristiho snimku
@@ -1145,29 +1179,17 @@ pub fn tower_aura_system(
                 random = random.max(a.random_target);
             }
         }
-        let mut support_dmg = 0.0_f32;
-        let mut support_rate = 0.0_f32;
-        for (support_entity, support_tf, support) in supports.iter() {
-            if support.side != tower.side || support_entity == t_ent { continue; }
-            if support.kind == crate::special::GIGACHAD
-                && support_tf.translation.truncate().distance(t_pos) <= 2.0 * crate::constants::CELL
-            {
-                support_dmg = support_dmg.max(if support.level >= 3 { 0.20 } else { 0.12 * crate::special::special_ability_multiplier(support.level) });
-                support_rate = support_rate.max(if support.level >= 3 { 0.08 } else { 0.0 });
-            }
-            if tower.kind == crate::special::NERFKA
-                && support.kind == crate::special::NERFKA
-                && support.row.abs_diff(tower.row) <= 1
-                && support.col.abs_diff(tower.col) <= 1
-            {
-                support_rate += 0.05;
-            }
+        if crate::special::shoots(tower.kind) {
+            let st = sides.get(tower.side);
+            let global = |i: usize| crate::tower_def::special_bonus(st.special_ranks[i]);
+            let support = bonuses.get(&t_ent).copied().unwrap_or([0.0; 3]);
+            dmg *= (1.0 + crate::tower_def::deck_faction_bonus(&st.deck, tower.kind)) * (1.0 + global(1)) * (1.0 + support[0]);
+            range *= (1.0 + global(2)) * (1.0 + support[1]);
+            rate *= (1.0 + global(3)) * (1.0 + support[2]);
         }
-        dmg *= 1.0 + support_dmg;
-        rate *= 1.0 + support_rate;
-        mods.dmg_mul = dmg;
-        mods.range_mul = range;
-        mods.rate_mul = rate;
+        if mods.dmg_mul != dmg { mods.dmg_mul = dmg; }
+        if mods.range_mul != range { mods.range_mul = range; }
+        if mods.rate_mul != rate { mods.rate_mul = rate; }
         mods.random_target = random;
         mods.stun_left = (mods.stun_left - dt).max(0.0);
         for &(c, r, s, single) in stomps.iter() {
@@ -1196,12 +1218,14 @@ pub fn income_system(
     // income dostavaji obe strany, kazda podle sveho
     for st in sides.0.iter_mut() {
         if paused.0 { continue; }
-        let boosted = st.gold_boost_timer > 0.0;
-        st.gold_boost_timer = (st.gold_boost_timer - time.delta_secs()).max(0.0);
         if st.income.timer.tick(time.delta()).just_finished() {
-            // base + sendy, bez capu (Tezar v prohlizeci R3 docasne zdvoji)
-            let multiplier = if boosted { 2 } else { 1 };
-            st.gold += gdd::tick_income(st.income.amount as i32) * multiplier;
+            // base + sendy, bez capu; Accounting Daemon prida procenta (zlomky goldu se schovaji na dalsi tick)
+            let bonus = crate::tower_def::special_bonus(st.special_ranks[0]);
+            let base = gdd::tick_income(st.income.amount as i32);
+            let total = base as f32 * (1.0 + bonus) + st.income_frac;
+            let whole = total.floor();
+            st.income_frac = total - whole;
+            st.gold += whole as i32;
         }
     }
     let income = &sides.get(Side::Player).income;
@@ -1225,7 +1249,7 @@ pub fn test_mode_system(
     // vyvoj: SHADER_DEMO=1 postavi vsech 5 shaderovych vezi a pusti vlnu (kontrola vzhledu bez klikani)
     if !*demo_done && std::env::var("SHADER_DEMO").is_ok() {
         *demo_done = true;
-        let kinds = [crate::constants::GLITCH_INJECTOR, crate::special::NERFKA, crate::special::PEPA, crate::special::SNIPER, crate::special::MRAZAK];
+        let kinds = [crate::special::DDOS_SWARM, crate::special::POP_UP, crate::special::COPYPASTA, crate::special::CRT_MONITOR, crate::special::HOURGLASS];
         for (i, kind) in kinds.into_iter().enumerate() {
             let (row, col) = (ROWS / 2, i + 1);
             sides.get_mut(Side::Player).grid.blocked[row][col] = true;
@@ -1299,7 +1323,6 @@ mod tests {
         Creep {
             is_boss: false,
             is_mega: false,
-            max_hp_reductions: 0,
             base_radius: 10.0,
             speed_mul: 1.0,
             leak_cost: 1,
@@ -1660,11 +1683,10 @@ mod tests {
     }
 
     #[test]
-    fn browser_miner_bonus_and_income_pause_during_game_pause() {
+    fn income_pauses_during_game_pause() {
         let mut sides = Sides::default();
         let player = sides.get_mut(Side::Player);
         player.gold = 123;
-        player.gold_boost_timer = 4.0;
         player.income.timer = Timer::from_seconds(1.0, TimerMode::Repeating);
 
         let mut app = App::new();
@@ -1680,7 +1702,6 @@ mod tests {
 
         let player = app.world().resource::<Sides>().get(Side::Player);
         assert_eq!(player.gold, 123);
-        assert_eq!(player.gold_boost_timer, 4.0);
         assert_eq!(player.income.timer.remaining_secs(), 1.0);
     }
 
@@ -1736,78 +1757,57 @@ mod tests {
     }
 
     #[test]
-    fn clicker_farms_only_buff_adjacent_clicker_farms_without_self_buff() {
-        fn tower(kind: u8, row: usize, col: usize) -> Tower {
-            Tower {
-                side: Side::Player,
-                damage_min: 1.0,
-                damage_max: 1.0,
-                range: 1.0,
-                fire_rate: 1.0,
-                cooldown: 0.0,
-                kind,
-                col,
-                row,
-                level: 1,
-                splash: 0.0,
-                slow_per_hit: 0.0,
-                slow_max: 0.0,
-                push_chance: 0.0,
-                push_dist: 0.0,
-                dot_dps: 0.0,
-                dot_duration: 0.0,
-                chain_targets: 0,
-                hit_count: 0,
-                last_ability_wave: 0,
-                dj_drop_timer: 0.0,
-                invested: 0,
-            }
-        }
+    fn power_supply_buffs_only_the_nearest_attack_tower_in_range() {
+        use crate::special::*;
+        let e = |i| Entity::from_raw(i);
+        let c = crate::constants::CELL;
+        let towers = [
+            (e(1), Vec2::ZERO, Side::Player, POWER_SUPPLY, 2.0 * c, 1),
+            (e(2), Vec2::new(c, 0.0), Side::Player, CAPS_LOCK, 2.0 * c, 1),
+            (e(3), Vec2::new(1.5 * c, 0.0), Side::Player, BANHAMMER, 2.0 * c, 1),
+            (e(4), Vec2::new(0.5 * c, 0.0), Side::Player, HYPE_CHAT, 2.0 * c, 1), // power-up se neposiluje
+            (e(5), Vec2::new(0.2 * c, 0.0), Side::Bot, CAPS_LOCK, 2.0 * c, 1),    // cizi strana
+        ];
+        let b = support_bonuses(&towers);
+        assert!((b[&e(2)][0] - 0.16).abs() < 0.001);
+        assert!(b.get(&e(3)).map_or(0.0, |v| v[0]) == 0.0);
+        assert!(!b.contains_key(&e(5)));
+        // Hype Chat zrychli nejblizsi utocnou vez (Caps Lock), ne Power Supply
+        assert!((b[&e(2)][2] - 0.18).abs() < 0.001);
+    }
 
+    #[test]
+    fn same_power_up_does_not_stack_and_different_ones_cap_at_thirty_percent() {
+        use crate::special::*;
+        let e = |i| Entity::from_raw(i);
+        let c = crate::constants::CELL;
+        let towers = [
+            (e(1), Vec2::ZERO, Side::Player, CAPS_LOCK, 2.0 * c, 1),
+            (e(2), Vec2::new(c, 0.0), Side::Player, POWER_SUPPLY, 2.0 * c, 7),
+            (e(3), Vec2::new(-c, 0.0), Side::Player, POWER_SUPPLY, 2.0 * c, 1),
+            (e(4), Vec2::new(0.0, c), Side::Player, SECURITY_UPDATE, 2.0 * c, 7),
+        ];
+        let b = support_bonuses(&towers);
+        // Power Supply R7 (20 %) a R1 (16 %) se nesectou; + Security Update R7 (10 %) = 30 % strop
+        assert!((b[&e(1)][0] - 0.30).abs() < 0.001);
+    }
+
+    #[test]
+    fn accounting_daemon_adds_percent_and_keeps_fractions() {
+        let mut sides = Sides::default();
+        let player = sides.get_mut(Side::Player);
+        player.gold = 0;
+        player.income.amount = 10.0;
+        player.special_ranks[0] = 1; // +4 %
+        player.income.timer = Timer::from_seconds(1.0, TimerMode::Repeating);
         let mut app = App::new();
-        app.add_plugins(MinimalPlugins)
-            .insert_resource(WavePaused(false))
-            .add_systems(Update, tower_aura_system);
-
-        let first_farm = app
-            .world_mut()
-            .spawn((
-                Transform::from_xyz(3.0, 3.0, 0.0),
-                tower(crate::special::NERFKA, 3, 3),
-                TowerMods::default(),
-            ))
-            .id();
-        let second_farm = app
-            .world_mut()
-            .spawn((
-                Transform::from_xyz(4.0, 3.0, 0.0),
-                tower(crate::special::NERFKA, 3, 4),
-                TowerMods::default(),
-            ))
-            .id();
-        let aimbot = app
-            .world_mut()
-            .spawn((
-                Transform::from_xyz(5.0, 3.0, 0.0),
-                tower(crate::special::SNIPER, 3, 5),
-                TowerMods::default(),
-            ))
-            .id();
-        let isolated_farm = app
-            .world_mut()
-            .spawn((
-                Transform::from_xyz(8.0, 8.0, 0.0),
-                tower(crate::special::NERFKA, 8, 8),
-                TowerMods::default(),
-            ))
-            .id();
-
-        app.update();
-
-        let rate_of = |entity| app.world().get::<TowerMods>(entity).unwrap().rate_mul;
-        assert!((rate_of(first_farm) - 1.05).abs() < 0.001);
-        assert!((rate_of(second_farm) - 1.05).abs() < 0.001);
-        assert!((rate_of(aimbot) - 1.0).abs() < 0.001);
-        assert!((rate_of(isolated_farm) - 1.0).abs() < 0.001);
+        app.insert_resource(Time::<()>::default()).insert_resource(WavePaused(false)).insert_resource(sides).add_systems(Update, income_system);
+        for _ in 0..3 {
+            app.world_mut().resource_mut::<Time>().advance_by(std::time::Duration::from_secs(1));
+            app.update();
+        }
+        let player = app.world().resource::<Sides>().get(Side::Player);
+        assert_eq!(player.gold, 31); // 3 x 10,4 = 31,2
+        assert!((player.income_frac - 0.2).abs() < 0.01);
     }
 }

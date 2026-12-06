@@ -95,11 +95,9 @@ pub fn main() {
         .add_systems(Update, (freeze_system, build_choice_input_system, build_choice_display_system).run_if(in_state(AppState::Playing)))
         .add_systems(Update, (
             tower_shoot,
-            glitch_synergy_system,
             move_bullets,
             move_creeps_maze,
             build_creep_grid.after(move_creeps_maze).before(bullet_hit), // mrizka creepu pred zasahy
-            dj_drop_system.after(build_creep_grid),
             bullet_hit,
             update_debuffs.after(bullet_hit),
             shield_system.after(update_debuffs).before(despawn_dead_and_count),
@@ -680,7 +678,7 @@ fn setup(
     });
 
     // nabidka vezi k postaveni: nahore radek Basic vezi z balicku, pod nim Special veze
-    // (nejdriv ty z balicku, pak ostatni zamcene). V TEST rezimu vsech 25 vezi, radky se zalamuji po 9.
+    // (nejdriv ty z balicku, pak ostatni zamcene). V TEST rezimu vsech 35 vezi, radky se zalamuji po 9.
     let basic_kinds: Vec<u8> = player_deck.iter().copied().filter(|k| !constants::is_special_tower(*k)).collect();
     let mut special_kinds: Vec<u8> = player_deck.iter().copied().filter(|k| constants::is_special_tower(*k)).collect();
     for (kind, _) in constants::ALL_TOWERS.iter() {
@@ -837,7 +835,6 @@ mod tests {
         let stale_entity = app.world_mut().spawn((Transform::default(), Creep {
             is_boss: false,
             is_mega: false,
-            max_hp_reductions: 0,
             base_radius: 10.0,
             speed_mul: 1.0,
             leak_cost: 1,

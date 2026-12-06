@@ -29,15 +29,15 @@ pub struct Tower {
     pub level: u32,
     pub splash: f32,
     pub slow_per_hit: f32,
-    pub slow_max: f32,
-    pub push_chance: f32,
-    pub push_dist: f32,
     pub dot_dps: f32,
     pub dot_duration: f32,
     pub chain_targets: u32,
+    pub chain_radius: f32,
+    pub chain_falloff: f32,
+    pub extra: crate::tower_def::Extra, // schopnosti veze (splash podil, slow, bonusy, power-up...)
+    pub focus: Option<Entity>,          // posledni cil (veze s bonusem za zasahy do stejneho cile)
+    pub focus_hits: u32,                // kolik zasahu za sebou slo do `focus`
     pub hit_count: u32,
-    pub last_ability_wave: u32,
-    pub dj_drop_timer: f32,
     pub invested: i32, // kolik goldu stala stavba + vsechny upgrady (pro prodej)
 }
 
@@ -46,7 +46,6 @@ pub struct Tower {
 pub struct Creep {
     pub is_boss: bool,
     pub is_mega: bool,
-    pub max_hp_reductions: u8,
     pub base_radius: f32,
     pub speed_mul: f32, // nasobek rychlosti chuze (1.0 = bezna)
     pub leak_cost: u32, // kolik zivotu stoji, kdyz projde (GDD: maly 1, velky 2, boss 3; poslane jednotky podle tabulky)
@@ -79,32 +78,23 @@ pub struct Creep {
 pub struct Bullet {
     pub active: bool, // false = volny slot v poolu strel
     pub damage: f32,
-    pub shot_count: u32,
-    pub owner_side: Option<Side>,
-    pub owner_row: u8,
-    pub owner_col: u8,
-    pub wave: u32,
     pub vel: Vec2,
     pub life: Timer,
     pub aoe: f32,
     pub kind: u8,
     pub level: u32,
     pub slow: f32,
-    pub slow_max: f32,
-    pub push_chance: f32,
-    pub push_dist: f32,
     pub chain_left: u32,
     pub dot_dps: f32,
     pub dot_dur: f32,
     pub hit_radius: f32,         // jak blizko creepa musi strela byt, aby zasahla
-    pub hits_air: bool,          // trefi strela i letajici jednotky
     pub chain_radius: f32,       // jak daleko muze chain preskocit na dalsiho creepa
     pub chain_falloff: f32,      // nasobek damage za kazdy preskok (0.75 = o 25 % mene)
-    pub push_speed: f32,         // rychlost odhozeni (jednotek/s)
+    pub extra: crate::tower_def::Extra, // schopnosti veze, ktera strelu vystrelila
 }
 
 #[derive(Component)] pub struct SlowDebuff { pub timer: Timer, pub factor: f32 }
-#[derive(Component)] pub struct BurnDebuff { pub timer: Timer, pub tick: Timer, pub dps: f32, pub level: u32, pub kind: u8 } // level a druh veze (efekty, damage typ)
+#[derive(Component)] pub struct BurnDebuff { pub timer: Timer, pub tick: Timer, pub dps: f32, pub level: u32, pub kind: u8, pub regen_cut: f32 } // level a druh veze (efekty, damage typ)
 #[derive(Component)] pub struct StunDebuff { pub timer: Timer }
 // Loading: 99% - trvaly freeze: normalni creep uz se do konce kola nepohne (nezmrazi se znovu, jen stoji)
 #[derive(Component)] pub struct Frozen;
@@ -114,7 +104,7 @@ pub struct Bullet {
 #[derive(Component)] pub struct FreezeImmune;
 // strela veze Loading: 99% jen pozada o freeze, freeze_system ho pak aplikuje
 #[derive(Component)] pub struct FreezeRequest;
-#[derive(Component)] pub struct PoisonDebuff { pub timer: Timer, pub tick: Timer, pub dps: f32, pub level: u32, pub stacks: u8 }
+#[derive(Component)] pub struct PoisonDebuff { pub timer: Timer, pub tick: Timer, pub dps: f32, pub level: u32 }
 #[derive(Component)] pub struct DeathExplosion { pub damage: f32, pub radius: f32 }
 #[derive(Component)] pub struct DamageNumber { pub timer: Timer, pub vel: Vec2, pub active: bool }
 
@@ -171,7 +161,6 @@ pub struct Bullet {
 #[derive(Component)] pub struct Knockback { pub remaining: f32, pub speed: f32 }
 
 // letajici jednotka: leti rovne pres bludiste a trefi ji jen veze, ktere umi strilet do vzduchu
-#[derive(Component)] pub struct Air;
 
 // enrage: po poklesu HP pod hp_frac * max HP se jednou zvysi rychlost a velikost (Chad Kuryr, Sef z Prace)
 #[derive(Component)] pub struct Enrage { pub hp_frac: f32, pub speed_bonus: f32, pub size_bonus: f32, pub flash: Color }
@@ -180,7 +169,7 @@ pub struct Bullet {
 #[derive(Component)] pub struct EnrageFlash { pub timer: Timer }
 
 // odolnosti (bossove): stun_immune = nejde omracit, push = podil odhozeni, ktery se ignoruje (0.5 = 50 %)
-#[derive(Component, Clone, Copy)] pub struct Resist { pub stun_immune: bool, pub push: f32, pub slow: f32 } // slow = podil sily zpomaleni, ktery se ignoruje (0.2 = 20 %)
+#[derive(Component, Clone, Copy)] pub struct Resist { pub slow: f32 } // slow = podil sily zpomaleni, ktery se ignoruje (0.2 = 20 %)
 
 
 // tlacitko vpravo nahore: prepnout kameru na lajnu soupere a zpet
@@ -198,7 +187,9 @@ pub struct Bullet {
 
 // === znacky od specialnich vezi ===
 // Curse: creep dostava o `mul` vic poskozeni a nefunguje mu leceni ani aura
-#[derive(Component)] pub struct Cursed { pub mul: f32, pub timer: Timer }
+#[derive(Component)] pub struct Cursed { pub timer: Timer }
+// Backdoor: oznaceny creep dostava o `mul` vic primeho damage od vezi (neumlcuje schopnosti jako Cursed)
+#[derive(Component)] pub struct Marked { pub mul: f32, pub timer: Timer }
 // Illusion: creep jde smerem `dir`, dokud neujde `remaining` (nebo nenarazi)
 #[derive(Component)] pub struct Confused { pub dir: Vec2, pub remaining: f32 }
 

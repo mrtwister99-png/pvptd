@@ -30,13 +30,15 @@ pub fn deck_is_complete(deck: &[u8]) -> bool {
 
 // popis veze pro vyber balicku: co dela + cisla na R1 a R7
 fn deck_info(kind: u8) -> String {
-    let name = get_tower_def(kind, 1).name.to_uppercase();
-    let mut s = format!("{}\n{}", name, crate::special::describe(kind, 1));
+    let def = get_tower_def(kind, 1);
+    let faction = crate::tower_def::faction_of(kind).map_or("SPECIAL", |f| crate::tower_def::FACTIONS[f]);
+    let mut s = format!("{} ({} / {}, {}G)\n{}", def.name.to_uppercase(), faction, crate::special::role(kind), def.gold, crate::special::describe(kind, 1));
     let max_rank = crate::constants::tower_rank_cap(kind);
     for rank in [1u32, max_rank] {
         let d = get_tower_def(kind, rank);
-        if d.dmg_max > 0.0 {
-            s.push_str(&format!("\nR{}: poskozeni {:.0}-{:.0}, {:.2} utoku/s, dosah {:.0}", rank, d.dmg_min, d.dmg_max, 1.0 / d.interval.max(0.1), d.range));
+        if crate::special::shoots(kind) {
+            let rate = 1.0 / d.interval.max(0.01);
+            s.push_str(&format!("\nR{}: dmg {:.1}, {:.2} utoku/s, DPS {:.1}, dosah {:.1} pol.", rank, d.dmg_min, rate, d.dmg_min * rate, d.range / crate::constants::CELL));
         }
         if rank == max_rank {
             s.push_str(&format!("\nR{}: {}", rank, crate::special::describe(kind, rank)));
@@ -50,22 +52,22 @@ fn deck_tower_button(p: &mut ChildBuilder, asset_server: &AssetServer, kind: u8)
     let def = get_tower_def(kind, 1);
     p.spawn((
         Button,
-        Node { width: Val::Px(62.0), height: Val::Px(62.0), flex_direction: FlexDirection::Column, justify_content: JustifyContent::Center, align_items: AlignItems::Center, row_gap: Val::Px(3.0), border: UiRect::all(Val::Px(2.0)), ..default() },
+        Node { width: Val::Px(54.0), height: Val::Px(50.0), flex_direction: FlexDirection::Column, justify_content: JustifyContent::Center, align_items: AlignItems::Center, row_gap: Val::Px(3.0), border: UiRect::all(Val::Px(2.0)), ..default() },
         BackgroundColor(Color::srgb(0.18, 0.18, 0.2)),
         BorderColor(Color::NONE),
         DeckTowerButton(kind),
     )).with_children(|b| {
         match tower_icon_path(kind) {
-            Some(path) => { b.spawn((ImageNode::new(asset_server.load(path)), Node { width: Val::Px(26.0), height: Val::Px(26.0), ..default() })); }
+            Some(path) => { b.spawn((ImageNode::new(asset_server.load(path)), Node { width: Val::Px(20.0), height: Val::Px(20.0), ..default() })); }
             None => {
-                b.spawn((Node { width: Val::Px(26.0), height: Val::Px(26.0), justify_content: JustifyContent::Center, align_items: AlignItems::Center, ..default() }, BackgroundColor(def.color))).with_children(|sq| {
+                b.spawn((Node { width: Val::Px(20.0), height: Val::Px(20.0), justify_content: JustifyContent::Center, align_items: AlignItems::Center, ..default() }, BackgroundColor(def.color))).with_children(|sq| {
                     sq.spawn((Text::new(crate::constants::tower_tag(kind)), TextFont { font_size: 9.0, ..default() }, TextColor(Color::BLACK)));
                 });
             }
         }
         // nazev se zalamuje do sirky dlazdice, aby se vesel i na uzky displej telefonu
-        b.spawn(Node { width: Val::Px(56.0), justify_content: JustifyContent::Center, ..default() }).with_children(|n| {
-            n.spawn((Text::new(def.name.to_uppercase()), TextLayout::new_with_justify(JustifyText::Center), TextFont { font_size: 8.0, ..default() }, TextColor(Color::WHITE)));
+        b.spawn(Node { width: Val::Px(50.0), justify_content: JustifyContent::Center, ..default() }).with_children(|n| {
+            n.spawn((Text::new(def.name.to_uppercase()), TextLayout::new_with_justify(JustifyText::Center), TextFont { font_size: 7.0, ..default() }, TextColor(Color::WHITE)));
         });
     });
 }
@@ -88,32 +90,31 @@ pub fn spawn_deck_screen(mut commands: Commands, asset_server: Res<AssetServer>,
         BackgroundColor(Color::srgb(0.08, 0.08, 0.1)),
         DeckRoot,
     )).with_children(|p| {
-        p.spawn((Text::new("BALICEK"), TextFont { font_size: 26.0, ..default() }, TextColor(Color::srgb(1.0, 0.85, 0.2))));
+        p.spawn((Text::new("BALICEK"), TextFont { font_size: 20.0, ..default() }, TextColor(Color::srgb(1.0, 0.85, 0.2))));
         p.spawn((Text::new(format!("Vyber {} Basic + {} Special", crate::constants::DECK_BASIC_SIZE, crate::constants::DECK_SPECIAL_SIZE)), TextFont { font_size: 13.0, ..default() }, TextColor(Color::WHITE), DeckCounterText));
-        // dve skupiny vezi: Basic a Special maji vlastni nadpis i radek (zalamuje se podle sirky obrazovky)
+        // Basic veze po frakcich (1 radek = 1 frakce: zaklad, boss, skupina, slow, DoT, power-up), pod nimi Special
         p.spawn(Node {
             flex_direction: FlexDirection::Column,
             align_items: AlignItems::Center,
-            row_gap: Val::Px(4.0),
+            row_gap: Val::Px(2.0),
             ..default()
         }).with_children(|sections| {
-            for (title, color, special) in [
-                ("BASIC", Color::srgb(0.55, 0.8, 1.0), false),
-                ("SPECIAL", Color::srgb(1.0, 0.85, 0.2), true),
-            ] {
-                sections.spawn((Text::new(title), TextFont { font_size: 12.0, ..default() }, TextColor(color)));
+            let mut groups: Vec<(&str, Color, Vec<u8>)> = crate::tower_def::FACTIONS.iter().enumerate().map(|(f, name)| {
+                (*name, Color::srgb(0.55, 0.8, 1.0), ALL_TOWERS.iter().map(|t| t.0).filter(|&k| crate::tower_def::faction_of(k) == Some(f)).collect())
+            }).collect();
+            groups.push(("SPECIAL (globalni, 3 ranky)", Color::srgb(1.0, 0.85, 0.2), ALL_TOWERS.iter().map(|t| t.0).filter(|&k| crate::constants::is_special_tower(k)).collect()));
+            for (title, color, kinds) in groups {
+                sections.spawn((Text::new(title), TextFont { font_size: 10.0, ..default() }, TextColor(color)));
                 sections.spawn(Node {
                     flex_direction: FlexDirection::Row,
                     flex_wrap: FlexWrap::Wrap,
                     justify_content: JustifyContent::Center,
-                    column_gap: Val::Px(6.0),
-                    row_gap: Val::Px(6.0),
-                    max_width: Val::Px(336.0),
+                    column_gap: Val::Px(3.0),
+                    row_gap: Val::Px(3.0),
+                    max_width: Val::Px(344.0),
                     ..default()
                 }).with_children(|g| {
-                    for (kind, _) in ALL_TOWERS.iter().filter(|(kind, _)| crate::constants::is_special_tower(*kind) == special) {
-                        deck_tower_button(g, &asset_server, *kind);
-                    }
+                    for kind in kinds { deck_tower_button(g, &asset_server, kind); }
                 });
             }
         });
@@ -209,11 +210,12 @@ mod tests {
 
     #[test]
     fn deck_must_have_exactly_four_basic_and_two_special() {
-        assert!(deck_is_complete(&[1, 2, 3, 4, 16, 17]));
-        assert!(!deck_is_complete(&[1, 2, 3, 16, 17]));        // jen 3 Basic
-        assert!(!deck_is_complete(&[1, 2, 3, 4, 5, 16]));      // 5 Basic + 1 Special
-        assert!(!deck_is_complete(&[1, 2, 3, 16, 17, 18]));    // 3 Basic + 3 Special
-        assert!(!deck_is_complete(&[1, 1, 3, 4, 16, 17]));     // stejna vez dvakrat
+        assert!(deck_is_complete(&[1, 2, 3, 4, 31, 32]));
+        assert!(deck_is_complete(&[1, 8, 20, 30, 33, 35]));     // frakce jdou michat
+        assert!(!deck_is_complete(&[1, 2, 3, 31, 32]));        // jen 3 Basic
+        assert!(!deck_is_complete(&[1, 2, 3, 4, 5, 31]));      // 5 Basic + 1 Special
+        assert!(!deck_is_complete(&[1, 2, 3, 31, 32, 33]));    // 3 Basic + 3 Special
+        assert!(!deck_is_complete(&[1, 1, 3, 4, 31, 32]));     // stejna vez dvakrat
     }
 
     #[test]
@@ -223,9 +225,9 @@ mod tests {
 
     #[test]
     fn special_tower_info_shows_its_actual_top_rank_and_ability() {
-        let info = deck_info(crate::special::DOGE_MINER);
+        let info = deck_info(crate::special::ACCOUNTING_DAEMON);
         assert!(info.contains("R3:"));
         assert!(!info.contains("R7:"));
-        assert!(info.contains("doubles gold gains"));
+        assert!(info.contains("+10% gold"));
     }
 }

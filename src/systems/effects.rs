@@ -143,23 +143,6 @@ pub fn particle_update_system(
 }
 
 // =====================================================================
-// STUN podle druhu veze a levelu 1..5: (sance, sekundy) - zatim jen Shock Turret
-// =====================================================================
-
-const SHOCK_KIND: u8 = crate::special::TESLA;
-const SHOCK_STUN: [(f32, f32); 7] = [(0.0, 0.0), (0.0, 0.0), (0.0, 0.0), (0.0, 0.0), (0.0, 0.0), (0.0, 0.0), (0.15, 0.5)];
-
-pub fn stun_for(kind: u8, level: u32) -> (f32, f32) {
-    if kind == crate::special::BRAMBOROMET && level >= 7 {
-        (0.15, 0.5)
-    } else if kind == SHOCK_KIND {
-        SHOCK_STUN[(level as usize).clamp(1, 7) - 1]
-    } else {
-        (0.0, 0.0)
-    }
-}
-
-// =====================================================================
 // CHAIN BLESK - svetla car mezi zasazenymi creepy (pool car, zadny spawn/despawn za behu)
 // =====================================================================
 

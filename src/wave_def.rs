@@ -170,31 +170,30 @@ pub fn mixed_type(i: u32) -> CreepType {
 pub struct SendDef {
     pub name: &'static str,
     pub cost: i32,
-    pub income: i32,       // +gold za tick (napoprve az pri dalsim ticku)
+    pub income: i32,       // +gold za tick (napoprve az pri dalsim ticku): 1. jednotka +1, 2. +2 ... 10. +10
     pub hp_pct: f32,       // HP = tolik x HP maleho creepa aktualni vlny
     pub leak: u32,         // kolik zivotu stoji, kdyz projde
     pub creep: CreepType,  // jak vypada a co umi
-    pub mini_boss: bool,   // Mini-Boss Ratio: max 2 za vlnu, vetsi
+    pub mini_boss: bool,   // L + ratio: vetsi jednotka
 }
 
 pub const SEND_COUNT: u8 = 10;
-pub const MAX_SENDS_PER_WAVE: u32 = 12;
-pub const MAX_MINI_BOSSES_PER_WAVE: u32 = 2;
+// posilat jde kolik chces (zadny limit za vlnu, domluveno 2026-12-06), omezuje jen gold
 
 pub fn send_def(kind: u8) -> SendDef {
     use CreepType::*;
     let s = |name, cost, income, hp_pct, leak, creep| SendDef { name, cost, income, hp_pct, leak, creep, mini_boss: false };
     match kind {
         1 => s("First!", 25, 1, 0.70, 1, Wojak),
-        2 => s("Rush B", 45, 1, 0.65, 1, Zoomer),
-        3 => s("Urgent Ticket", 80, 2, 1.30, 1, Karen),
-        4 => s("Neighbor on Your Wi-Fi", 120, 3, 1.15, 1, WifiUpir),
-        5 => s("Anti-AdBlock", 165, 4, 1.20, 2, AdBlock),
-        6 => s("Forward This to Two People", 220, 5, 1.10, 2, KopirBot),
-        7 => s("Viewbots", 300, 6, 1.20, 2, Influencer),
+        2 => s("Rush B", 45, 2, 0.65, 1, Zoomer),
+        3 => s("Urgent Ticket", 80, 3, 1.30, 1, Karen),
+        4 => s("Neighbor on Your Wi-Fi", 120, 4, 1.15, 1, WifiUpir),
+        5 => s("Anti-AdBlock", 165, 5, 1.20, 2, AdBlock),
+        6 => s("Forward This to Two People", 220, 6, 1.10, 2, KopirBot),
+        7 => s("Viewbots", 300, 7, 1.20, 2, Influencer),
         8 => s("Same-Day Packet", 400, 8, 1.50, 2, Chad),
-        9 => s("Attachment_FINAL_final.zip", 550, 10, 2.00, 2, Zombi),
-        _ => SendDef { name: "L + ratio", cost: 800, income: 13, hp_pct: 3.00, leak: 3, creep: Chad, mini_boss: true },
+        9 => s("Attachment_FINAL_final.zip", 550, 9, 2.00, 2, Zombi),
+        _ => SendDef { name: "L + ratio", cost: 800, income: 10, hp_pct: 3.00, leak: 3, creep: Chad, mini_boss: true },
     }
 }
 
@@ -214,10 +213,6 @@ pub const DIAMOND_GOLD: i32 = 400;   // boss, kdyz uz diamant nepotrebujes, da m
 // income za tick (base + sendy) se vyplaci cely, cap neni
 pub fn tick_income(income: i32) -> i32 { income.max(0) }
 
-// ekonomicka vez (stat-sheet): Tezar v prohlizeci vyplati kazdou vlnu
-pub const BROWSER_MINER_PAYOUT: [i32; 3] = [8, 14, 22];
-
-pub fn browser_miner_payout(rank: u32) -> i32 { BROWSER_MINER_PAYOUT[(rank.clamp(1, 3) - 1) as usize] }
 
 // === 2. ZIVOTY ===
 pub const LEAK_SMALL: u32 = 1;
@@ -234,15 +229,15 @@ pub fn leak_lives(leak_cost: u32, wave: u32) -> (u32, u32) {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum DmgType { Physical, Pierce, Magic, Explosive, True }
 
+// damage typ podle role veze ve frakci: zaklad fyzicky, bossove veze pruzarne, skupinove vybusne, slow/DoT/power-up magicke
 pub fn tower_dmg_type(kind: u8) -> DmgType {
     use DmgType::*;
-    match kind {
-        1 | 6 | 11 => Explosive,                                 // Bramboromet, Toustovac, Katapult
-        5 | 10 => Pierce,                                        // Kaktus, Sniper
-        4 | 7 | 8 | 9 | 15 => Magic,                             // Router, Muchomurka, Mrazak, Tesla, Danovy Urad
-        16 | 25 => True,                                         // Chuck Norris, Admin Banhammer (cisty dmg jen u specialek)
-        18 | 22 | 23 | 24 => Magic,                              // Shrek, Haxor, Karen, Cerna Dira
-        _ => Physical,                                           // Nerfka, Babicka, DJ, Pepa, Kasicka, Tchyne, Gigachad, Doge, Trollface
+    if !crate::special::shoots(kind) { return Physical; }
+    match (kind - 1) % 6 {
+        0 => Physical,
+        1 => Pierce,
+        2 => Explosive,
+        _ => Magic,
     }
 }
 
@@ -289,7 +284,8 @@ pub fn damage_mul(tower_kind: u8, t: &Target) -> f32 {
         True => (false, false),
     };
     let mut m = match (strong, weak) { (true, false) => DMG_STRONG, (false, true) => DMG_WEAK, _ => 1.0 };
-    if (t.weak_ice && tower_kind == crate::special::MRAZAK) || (t.weak_fire && tower_kind == crate::special::TOUSTOVAC) { m *= DMG_STRONG; }
+    if (t.weak_ice && matches!(tower_kind, crate::special::HOURGLASS | crate::special::COOLING_FAN))
+        || (t.weak_fire && matches!(tower_kind, crate::special::FLAMEWAR | crate::special::OVERHEATED_CPU)) { m *= DMG_STRONG; }
     if dt == Physical { m *= 1.0 - t.phys_guard; }
     if dt == True { m *= 1.0 + t.true_bonus; }
     m
@@ -383,7 +379,9 @@ mod tests {
     #[test]
     fn send_units_match_gdd_4_4() {
         assert_eq!((send_def(1).cost, send_def(1).income, send_def(1).leak), (25, 1, 1));
-        assert_eq!((send_def(10).cost, send_def(10).income, send_def(10).leak), (800, 13, 3));
+        assert_eq!((send_def(10).cost, send_def(10).income, send_def(10).leak), (800, 10, 3));
+        // kazda dalsi jednotka da o 1 income vic
+        for k in 1..=SEND_COUNT { assert_eq!(send_def(k).income, k as i32); }
         assert!(send_def(10).mini_boss);
         assert!((send_hp(1, 1) - 52.5).abs() < 0.01); // 70 % z 75 HP
     }
@@ -395,12 +393,6 @@ mod tests {
     }
 
     #[test]
-    fn economy_tower_pays_by_rank() {
-        assert_eq!(browser_miner_payout(1), 8);
-        assert_eq!(browser_miner_payout(3), 22);
-    }
-
-    #[test]
     fn from_wave_26_a_leak_costs_two_and_gives_one() {
         assert_eq!(leak_lives(LEAK_SMALL, 25), (1, 1));
         assert_eq!(leak_lives(LEAK_SMALL, 26), (2, 1));
@@ -409,16 +401,16 @@ mod tests {
 
     #[test]
     fn damage_types_are_strong_and_weak_per_gdd_5() {
+        use crate::special::*;
         let karen = Target::of(CreepType::Karen);
-        assert_eq!(damage_mul(crate::special::BABICKA, &karen), DMG_WEAK);   // fyzicke na brneni
-        assert_eq!(damage_mul(crate::special::SNIPER, &karen), DMG_STRONG);  // pruzarne na brneni
+        assert_eq!(damage_mul(CAPS_LOCK, &karen), DMG_WEAK);      // fyzicke na brneni
+        assert_eq!(damage_mul(CRT_MONITOR, &karen), DMG_STRONG);  // pruzarne na brneni
         let zoomer = Target::of(CreepType::Zoomer);
-        assert_eq!(damage_mul(crate::special::NERFKA, &zoomer), DMG_STRONG); // fyzicke na rychle
+        assert_eq!(damage_mul(POP_UP, &zoomer), DMG_STRONG);      // fyzicke na rychle
         let boss = Target { boss: true, ..Default::default() };
-        assert_eq!(damage_mul(crate::special::KATAPULT, &boss), DMG_WEAK);   // vybusne na bosse
-        assert_eq!(damage_mul(crate::special::CHUCK_NORRIS, &karen), 1.0);   // cisty dmg vsem stejne
+        assert_eq!(damage_mul(KEYBOARD, &boss), DMG_WEAK);        // vybusne na bosse
         let shield = Target { shielded: true, ..Default::default() };
-        assert_eq!(damage_mul(crate::special::SNIPER, &shield), DMG_WEAK);   // pruzarne na stit
+        assert_eq!(damage_mul(BANHAMMER, &shield), DMG_WEAK);     // pruzarne na stit
     }
 
     #[test]

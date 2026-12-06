@@ -1,116 +1,121 @@
-pub const BRAMBOROMET: u8 = 1;
-pub const NERFKA: u8 = 2;
-pub const BABICKA: u8 = 3;
-pub const ROUTER: u8 = 4;
-pub const KAKTUS: u8 = 5;
-pub const TOUSTOVAC: u8 = 6;
-pub const MUCHOMURKA: u8 = 7;
-pub const MRAZAK: u8 = 8;
-pub const TESLA: u8 = 9;
-pub const SNIPER: u8 = 10;
-pub const KATAPULT: u8 = 11;
-pub const DJ: u8 = 12;
-pub const PEPA: u8 = 13;
-pub const DANOVY_URAD: u8 = 15;
-pub const CHUCK_NORRIS: u8 = 16;
-pub const TCHYNE: u8 = 17;
-pub const SHREK: u8 = 18;
-pub const GIGACHAD: u8 = 19;
-pub const DOGE_MINER: u8 = 20;
-pub const TROLLFACE: u8 = 21;
-pub const HAXOR: u8 = 22;
-pub const KAREN: u8 = 23;
-pub const BLACK_HOLE: u8 = 24;
-pub const BANHAMMER: u8 = 25;
+// ID vezi (kind) a popisy jejich schopnosti. Staty jsou v tower_def.rs.
+// Basic 1-30: 5 frakci po 6 vezich v poradi [zaklad, boss, skupina, slow, DoT, power-up]. Special 31-35.
 
-// podle stat-sheetu maji vsechny veze vlastni utok (i ekonomicke a podpurne, jen slaby)
+// Trolls
+pub const CAPS_LOCK: u8 = 1;
+pub const BANHAMMER: u8 = 2;
+pub const COPYPASTA: u8 = 3;
+pub const BAIT_POST: u8 = 4;
+pub const FLAMEWAR: u8 = 5;
+pub const HYPE_CHAT: u8 = 6;
+// Programs
+pub const DOCUMENT_TXT: u8 = 7;
+pub const THIS_PC: u8 = 8;
+pub const RECYCLE_BIN: u8 = 9;
+pub const HOURGLASS: u8 = 10;
+pub const PRINT_QUEUE: u8 = 11;
+pub const SHORTCUT_LNK: u8 = 12;
+// Antivirus
+pub const QUICK_SCAN: u8 = 13;
+pub const DEEP_SCAN: u8 = 14;
+pub const DEFRAGMENTER: u8 = 15;
+pub const FIREWALL: u8 = 16;
+pub const QUARANTINE: u8 = 17;
+pub const SECURITY_UPDATE: u8 = 18;
+// Viruses
+pub const POP_UP: u8 = 19;
+pub const TROJAN: u8 = 20;
+pub const DDOS_SWARM: u8 = 21;
+pub const LAG_SPIKE: u8 = 22;
+pub const WORM: u8 = 23;
+pub const BACKDOOR: u8 = 24;
+// Hardware
+pub const GAMING_MOUSE: u8 = 25;
+pub const CRT_MONITOR: u8 = 26;
+pub const KEYBOARD: u8 = 27;
+pub const COOLING_FAN: u8 = 28;
+pub const OVERHEATED_CPU: u8 = 29;
+pub const POWER_SUPPLY: u8 = 30;
+// Special (globalni, nestrili, max 1 kopie od kazde)
+pub const ACCOUNTING_DAEMON: u8 = 31;
+pub const TONER_BOOSTER: u8 = 32;
+pub const NETWORK_REPEATER: u8 = 33;
+pub const CLOCK_GENERATOR: u8 = 34;
+pub const EXPRESS_ROUTER: u8 = 35;
+
+// strili vez? (Special budovy jen davaji globalni bonus)
 pub fn shoots(kind: u8) -> bool {
-    (1..=25).contains(&kind)
+    (1..=crate::constants::BASIC_TOWER_COUNT as u8).contains(&kind)
 }
 
-pub fn special_ability_multiplier(rank: u32) -> f32 {
-    [1.0, 1.20, 1.45][(rank.clamp(1, 3) - 1) as usize]
+// podpurna vez (power-up) = posledni ve frakci
+pub fn is_support(kind: u8) -> bool { shoots(kind) && (kind - 1) % 6 == 5 }
+
+// poradi Special budovy 0-4 (index do SideState::special_ranks)
+pub fn special_index(kind: u8) -> Option<usize> {
+    (ACCOUNTING_DAEMON..=EXPRESS_ROUTER).contains(&kind).then(|| (kind - ACCOUNTING_DAEMON) as usize)
 }
 
+// role veze ve frakci (pro popis v menu)
+pub fn role(kind: u8) -> &'static str {
+    if crate::constants::is_special_tower(kind) { return "Special"; }
+    ["Attack", "Boss killer", "Group", "Slow", "DoT", "Power-up"][((kind.max(1) - 1) % 6) as usize]
+}
+
+fn pct(v: f32) -> String { format!("{:.0}%", v * 100.0) }
+
+// popis schopnosti na danem ranku (cisla odpovidaji tomu, co hra opravdu dela)
 pub fn describe(kind: u8, rank: u32) -> String {
-    match kind {
-        BRAMBOROMET => if rank >= 7 { "Explosive splash; R7: 15% chance to stun for 0.5s".into() } else { "Explosive splash".into() },
-        NERFKA => "+5% attack speed per adjacent Cooked".into(),
-        BABICKA => "Every 6th hit deals double damage and stuns for 1s".into(),
-        ROUTER => if rank >= 7 { "Slows by 12%; R7 also stuns for 1.5s".into() } else { "Slows by 12%".into() },
-        KAKTUS => if rank >= 7 { "Curses for +10% damage from tower hits; R7 bleed deals 10 DPS".into() } else { "Curses for +10% damage from tower hits; applies bleed".into() },
-        TOUSTOVAC => if rank >= 7 { "Burns for 8 DPS over 3s; R7 adds a death explosion".into() } else { "Burns for 8 DPS over 3s".into() },
-        MUCHOMURKA => "Fast but short range; poison stacks, at 5 stacks the target moves randomly up to 2 tiles; +10% attack speed per other Glitch Injector in range (2+ also +10% range)".into(),
-        MRAZAK => "Area attack: freezes the nearest unfrozen creep for the rest of the round, every shot picks the next one. Bosses freeze 5s, then 3s, 1.5s, 0.6s and then break free.".into(),
-        TESLA => if rank >= 7 {
-            "Chains to 5 targets; R7: 15% chance to stun for 0.5s".into()
-        } else {
-            "Chains to 3 targets".into()
-        },
-        SNIPER => if rank >= 7 {
-            "40% chance to deal 4x damage; executes non-bosses below 20% HP".into()
-        } else {
-            "20% chance to deal 3x damage".into()
-        },
-        KATAPULT => if rank >= 7 { "Heavy splash; R7: 20% chance to deal double damage".into() } else { "Heavy splash".into() },
-        DJ => "Knockback on hit; every 10s, DROP deals 100 damage and knocks creeps back".into(),
-        PEPA => if rank >= 7 {
-            "20% chance to send the target up to 2 tiles in a random direction; R7 chains to 3 targets".into()
-        } else {
-            "20% chance to send the target up to 2 tiles in a random direction".into()
-        },
-        DANOVY_URAD => "Curses for +8% damage from tower hits for 2s; removes shields and blocks healing while cursed".into(),
-        CHUCK_NORRIS => if rank >= 3 {
-            "True damage; executes below 30% HP; R3 reduces each boss's max HP by 20% once".into()
-        } else {
-            "True damage; executes below 30% HP".into()
-        },
-        TCHYNE => if rank >= 3 {
-            "20% chance to deal 2x damage; reduces each target's max HP by 20% once; R3 stuns bosses for 3s".into()
-        } else {
-            "20% chance to deal 2x damage; reduces each target's max HP by 20% once".into()
-        },
-        SHREK => if rank >= 3 {
-            "Slows by 60%; once per wave, sends a hit target back to the start".into()
-        } else {
-            "Slows by 60%".into()
-        },
-        GIGACHAD => match rank.clamp(1, 3) {
-            1 => "Aura: nearby towers deal +12% damage".into(),
-            2 => "Aura: nearby towers deal +14.4% damage".into(),
-            _ => "Aura: nearby towers deal +20% damage and attack 8% faster".into(),
-        },
-        DOGE_MINER => {
-            let gold = crate::wave_def::browser_miner_payout(rank);
-            if rank >= 3 {
-                format!("Pays +{} gold per wave; once per match, doubles gold gains for 10s", gold)
-            } else {
-                format!("Pays +{} gold per wave", gold)
-            }
-        }
-        TROLLFACE => if rank >= 3 {
-            "25% chance to knock a target back 2 tiles; R3 swaps the strongest and weakest creeps once per wave".into()
-        } else {
-            "25% chance to knock a target back 2 tiles".into()
-        },
-        HAXOR => if rank >= 3 {
-            "15% chance to switch a creep to the other lane; once per wave, stuns all creeps on your lane for 2s".into()
-        } else {
-            "15% chance to switch a creep to the other lane".into()
-        },
-        KAREN => if rank >= 3 {
-            "Against bosses: slows by 15%, silences for 2s, and R3 reduces max HP by 10% once".into()
-        } else {
-            "Against bosses: slows by 15% and silences for 2s".into()
-        },
-        BLACK_HOLE => if rank >= 3 {
-            "Pulls creeps toward your lane; R3: 10% chance to send one to the other lane with 2x HP".into()
-        } else {
-            "Pulls creeps toward your lane".into()
-        },
-        BANHAMMER => "Every 5th hit removes 12% of current HP (2% against bosses)".into(),
-        _ => String::new(),
+    if let Some(i) = special_index(kind) {
+        let b = pct(crate::tower_def::special_bonus(rank.clamp(1, 3)));
+        return match i {
+            0 => format!("Global: +{} gold from every income tick", b),
+            1 => format!("Global: +{} damage for all your towers (DoT too)", b),
+            2 => format!("Global: +{} range for all your towers", b),
+            3 => format!("Global: +{} attack speed for all your towers", b),
+            _ => format!("Global: your sent units move {} faster (locked when sent)", b),
+        };
     }
+    let d = crate::tower_def::get_tower_def(kind, rank);
+    let x = d.extra;
+    let cells = |px: f32| px / crate::constants::CELL;
+    let mut s = match kind {
+        CAPS_LOCK => "Cheap rapid fire".to_string(),
+        DOCUMENT_TXT => "No conditions, slightly longer range".to_string(),
+        QUICK_SCAN => "Very short attack interval".to_string(),
+        GAMING_MOUSE => "Reliable starter".to_string(),
+        POP_UP => "Fast and cheap; targets the creep with the least HP".to_string(),
+        _ => String::new(),
+    };
+    let mut add = |t: String| { if !s.is_empty() { s.push_str("; "); } s.push_str(&t); };
+    if x.boss_bonus > 0.0 { add(format!("+{} damage to bosses, targets the strongest", pct(x.boss_bonus))); }
+    if x.focus_after > 0 {
+        if x.focus_cycle { add(format!("every {}th hit on the same target deals +{}", x.focus_after, pct(x.focus_bonus))); }
+        else { add(format!("hit {} and later on the same target deal +{}", x.focus_after, pct(x.focus_bonus))); }
+    }
+    if x.high_hp_bonus > 0.0 { add(format!("+{} damage to targets above 50% HP", pct(x.high_hp_bonus))); }
+    if x.far_bonus > 0.0 { add(format!("+{} damage when the target is in the outer half of range", pct(x.far_bonus))); }
+    if d.chain > 0 { add(format!("jumps to {} more targets within {:.1} tiles ({} of the hit, then less)", d.chain, cells(d.chain_radius), pct(d.chain_falloff))); }
+    if d.splash > 0.0 { add(format!("splash {:.1} tiles: up to {} more targets take {}", cells(d.splash), x.splash_max, pct(x.splash_pct))); }
+    if x.multishot > 0 { add(format!("also shoots {} more targets in range for {}", x.multishot, pct(x.multishot_pct))); }
+    if d.slow_per > 0.0 {
+        let area = if x.slow_aoe > 0.0 { format!(" (+ up to {} creeps within {:.1} tiles)", x.slow_aoe_max, cells(x.slow_aoe)) } else { String::new() };
+        add(format!("slows by {} for {:.1}s{}", pct(d.slow_per), x.slow_dur, area));
+        if x.target == crate::tower_def::TargetMode::Unslowed { add("prefers unslowed targets".to_string()); }
+    }
+    if d.dot_dps > 0.0 {
+        add(format!("DoT {:.1}/s for {:.0}s", d.dot_dps, d.dot_dur));
+        if x.regen_cut > 0.0 { add(format!("cuts regeneration by {}", pct(x.regen_cut))); }
+        if x.dot_spread > 0.0 { add(format!("half DoT to 1 neighbour within {:.1} tiles", cells(x.dot_spread))); }
+        if x.target == crate::tower_def::TargetMode::Undotted { add("prefers targets without DoT".to_string()); }
+    }
+    if x.mark > 0.0 { add(format!("hit target takes +{} direct damage for 2s", pct(x.mark))); }
+    if x.support != crate::tower_def::SupportStat::None {
+        let stat = match x.support { crate::tower_def::SupportStat::Rate => "attack speed", crate::tower_def::SupportStat::Range => "range", _ => "damage" };
+        let who = if x.support_count == 1 { "the nearest other attack tower".to_string() } else { format!("the {} nearest other attack towers", x.support_count) };
+        add(format!("gives {} in range +{} {}", who, pct(x.support_pct), stat));
+    }
+    s
 }
 
 #[cfg(test)]
@@ -118,18 +123,21 @@ mod tests {
     use super::*;
 
     #[test]
-    fn every_tower_has_its_own_attack() {
-        assert!((1..=25).all(shoots));
+    fn basic_towers_shoot_and_specials_do_not() {
+        assert!((1..=30).all(shoots));
         assert!(!shoots(0));
+        assert!(!(31..=35).any(shoots));
+        assert_eq!(special_index(TONER_BOOSTER), Some(1));
+        assert_eq!(special_index(CAPS_LOCK), None);
     }
 
     #[test]
-    fn descriptions_only_advertise_supported_rank_seven_effects() {
-        assert!(describe(MRAZAK, 1).contains("freezes the nearest unfrozen creep"));
-        assert!(!describe(MRAZAK, 1).contains("aura"));
-        assert!(describe(MRAZAK, 7).contains("Bosses freeze 5s"));
-
-        assert!(!describe(KAKTUS, 6).contains("10 DPS"));
-        assert!(describe(KAKTUS, 7).contains("10 DPS"));
+    fn descriptions_show_the_real_numbers() {
+        assert!(describe(BANHAMMER, 1).contains("+25% damage to bosses"));
+        assert!(describe(BAIT_POST, 1).contains("slows by 24%"));
+        assert!(describe(BAIT_POST, 7).contains("slows by 30%"));
+        assert!(describe(TONER_BOOSTER, 3).contains("+10% damage"));
+        assert!(describe(POWER_SUPPLY, 1).contains("+16% damage"));
+        assert_eq!(role(HOURGLASS), "Slow");
     }
 }

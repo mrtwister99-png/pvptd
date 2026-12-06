@@ -32,38 +32,19 @@ pub const ROUND_MAX_SECS: f32 = 60.0;    // kolo skonci nejpozdeji po tolika sek
 
 pub const CREEP_BASE_SPEED: f32 = 85.0;
 pub const MAX_TOWER_LEVEL: u32 = 7;   // max rank Basic veze (upgrade za gold)
-pub const BASIC_TOWER_COUNT: usize = 15;
-pub const LAST_TOWER_KIND: u8 = 25; // nejvyssi ID veze (14 = AFK Farm je z hry odebrana, ID zustava neobsazene)
-pub const GLITCH_INJECTOR: u8 = 7; // vez se shaderovym vzhledem a synergii se sousedy
+pub const BASIC_TOWER_COUNT: usize = 30; // 5 frakci po 6 vezich (ID 1-30), Special budovy maji ID 31-35
+pub const LAST_TOWER_KIND: u8 = 35;
 pub const DECK_BASIC_SIZE: usize = 4;
 pub const DECK_SPECIAL_SIZE: usize = 2;
 pub const DECK_SIZE: usize = DECK_BASIC_SIZE + DECK_SPECIAL_SIZE;
-// vsechny veze, ze kterych se sklada balicek (druh, nazev)
-pub const ALL_TOWERS: [(u8, &str); 24] = [
-    (1, "PACKET BOMB"),
-    (2, "COOKED"),
-    (3, "CAPS LOCK"),
-    (4, "GUEST WI-FI"),
-    (5, "NEEDLE FIREWALL"),
-    (6, "CPU WITHOUT THERMAL PASTE"),
-    (7, "GLITCH INJECTOR"),
-    (8, "LOADING: 99%"),
-    (9, "CHAIN MAIL"),
-    (10, "AIMBOT.EXE"),
-    (11, "ZIP BOMB"),
-    (12, "BASS BOOST 200%"),
-    (13, "CTRL+Z"),
-    (15, "CANCEL PREMIUM"),
-    (16, "ALT+F4"),
-    (17, "SKILL ISSUE."),
-    (18, "LOG IN AGAIN"),
-    (19, "RGB BOOSTS FPS"),
-    (20, "BROWSER MINER"),
-    (21, "DESYNC"),
-    (22, "SCRIPT KIDDIE"),
-    (23, "MOD ON A POWER TRIP"),
-    (24, "RETURN TO SENDER"),
-    (25, "SUDO BAN"),
+// vsechny veze, ze kterych se sklada balicek (druh, nazev); poradi = frakce a role
+pub const ALL_TOWERS: [(u8, &str); 35] = [
+    (1, "CAPS LOCK"), (2, "BANHAMMER"), (3, "COPYPASTA"), (4, "BAIT POST"), (5, "FLAMEWAR"), (6, "HYPE CHAT"),
+    (7, "DOCUMENT.TXT"), (8, "THIS PC"), (9, "RECYCLE BIN"), (10, "HOURGLASS"), (11, "PRINT QUEUE"), (12, "SHORTCUT.LNK"),
+    (13, "QUICK SCAN"), (14, "DEEP SCAN"), (15, "DEFRAGMENTER"), (16, "FIREWALL"), (17, "QUARANTINE"), (18, "SECURITY UPDATE"),
+    (19, "POP-UP"), (20, "TROJAN"), (21, "DDOS SWARM"), (22, "LAG SPIKE"), (23, "WORM"), (24, "BACKDOOR"),
+    (25, "GAMING MOUSE"), (26, "CRT MONITOR"), (27, "KEYBOARD"), (28, "COOLING FAN"), (29, "OVERHEATED CPU"), (30, "POWER SUPPLY"),
+    (31, "ACCOUNTING DAEMON"), (32, "TONER BOOSTER"), (33, "NETWORK REPEATER"), (34, "CLOCK GENERATOR"), (35, "EXPRESS ROUTER"),
 ];
 
 pub fn is_special_tower(kind: u8) -> bool {
@@ -75,18 +56,24 @@ pub fn tower_rank_cap(kind: u8) -> u32 {
 }
 // kratka zkratka na vez bez ikony (aby se barevne ctverecky daly rozeznat)
 pub fn tower_tag(kind: u8) -> &'static str {
-    ALL_TOWERS.iter().find(|t| t.0 == kind).map_or("?", |t| &t.1[..t.1.len().min(3)]) // prvni 3 znaky, u vsech 25 vezi ruzne
+    TOWER_TAGS.get(kind as usize).copied().unwrap_or("?")
 }
+// zkratky vezi (index = ID), u vsech 35 ruzne
+const TOWER_TAGS: [&str; 36] = [
+    "?", "CAP", "BAN", "CPY", "BAI", "FLA", "HYP", "DOC", "PC", "BIN", "HRG", "PRQ", "LNK",
+    "QSC", "DSC", "DEF", "FW", "QUA", "SEC", "POP", "TRJ", "DOS", "LAG", "WRM", "BKD",
+    "MOU", "CRT", "KEY", "FAN", "CPU", "PSU", "ACC", "TON", "NET", "CLK", "EXP",
+];
 // bot
 pub const BOT_THINK_SECS: f32 = 0.8;  // jak casto bot premysli (mensi = rychlejsi = tezsi)
 pub const SELL_SECONDS: f32 = 3.0;   // jak dlouho trva prodej veze (behem toho jeste strili)
-pub const TOWER_RANGE_SCALE: f32 = 1.0; // dosahy ve stat-sheetu jsou uz primo v polickach mapy, druhy mapovy nasobek se nepouziva
+pub const TOWER_RANGE_SCALE: f32 = 0.85; // navrh pocita s vetsi mapou (dosahy 3-4 policka); na lajne 7x16 se dosah zmensi (simulace 2026-12-06: 0,65 propoustelo moc, 0,85 ~ 1,0)
 // pro ladeni jde dosah prepsat promennou prostredi MAP_RANGE_SCALE
 pub fn tower_range_scale() -> f32 {
-    std::env::var("MAP_RANGE_SCALE").ok().and_then(|v| v.parse().ok()).unwrap_or(TOWER_RANGE_SCALE)
+    static SCALE: std::sync::OnceLock<f32> = std::sync::OnceLock::new(); // promenna prostredi se cte jen jednou
+    *SCALE.get_or_init(|| std::env::var("MAP_RANGE_SCALE").ok().and_then(|v| v.parse().ok()).unwrap_or(TOWER_RANGE_SCALE))
 }
 
-pub const TOWER_POISON: u8 = 7;
 
 
 pub const FROST_OUTLINE_MAX_EXTRA: f32 = 36.0;

@@ -5,7 +5,7 @@ use rand::Rng;
 use crate::components::{Side, Tower, Selling};
 use crate::constants::{BOT_THINK_SECS, COLS, ROWS};
 use crate::resources::{CreepAssets, CreepGrid, MatchOver, MatchStats, RoundPhase, RoundState, SideState, Sides, WavePaused};
-use crate::systems::creep::{can_send, send_unit};
+use crate::systems::creep::send_unit;
 use crate::systems::tower_build::{tower_build_cost, tower_upgrade_cost, try_build_kind, try_upgrade, TowerRef};
 use crate::utils::compute_path;
 use crate::wave_def::{send_def, SEND_COUNT};
@@ -121,8 +121,8 @@ pub fn bot_system(
         // saturating: kdyz nema na zadnou vez, je cost = i32::MAX a obycejne odecitani by preteklo
         let budget = if invest { st.gold / 2 } else if enough { st.gold.saturating_sub(cost) } else { st.gold.saturating_sub(cost.saturating_mul(2)) };
         if budget <= 0 { continue; }
-        // nejdrazsi jednotka, na kterou ma a kterou jeste smi poslat (GDD: max 12 za vlnu, max 2 Mini-Bossove)
-        let pick = (1..=SEND_COUNT).filter(|&k| send_def(k).cost <= budget && can_send(&stats, me, k)).max_by_key(|&k| send_def(k).cost);
+        // nejdrazsi jednotka, na kterou ma (limit poslani za vlnu neni)
+        let pick = (1..=SEND_COUNT).filter(|&k| send_def(k).cost <= budget).max_by_key(|&k| send_def(k).cost);
         let Some(kind) = pick else { continue; };
         send_unit(&mut commands, &assets, &mut meshes, &mut materials, &asset_server, &mut sides, &mut stats, me, me.other(), kind, wave.0);
         println!("Bot poslal {} za {}G (income {:.0})", send_def(kind).name, send_def(kind).cost, sides.get(me).income.amount);

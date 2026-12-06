@@ -91,7 +91,7 @@ Online soupeř pak bude jen jiná „strana“, kterou neřídí bot, ale síť.
 | `SIM_ENDLESS=1` | zápas neskončí při 0 životech (jde vidět, do kterého kola obrana stíhá) |
 | `GAME_SPEED=5` | hra běží 5× rychleji (simulace) |
 | `MAP_HP_SCALE=0.3` | jiný násobek HP creepů (výchozí 0,2) – na ladění |
-| `MAP_RANGE_SCALE=0.5` | přepíše výchozí násobek dosahu 1,0 – na ladění |
+| `MAP_RANGE_SCALE=0.5` | přepíše výchozí násobek dosahu 0,85 – na ladění |
 | `CARGO_MANIFEST_DIR=<projekt>` | když se spouští přímo `target/debug/future_line_td.exe`, aby hra našla obrázky |
 | `HIDDEN_WINDOW=1` | okno se otevře mimo obrazovku (automatické testy) |
 | `SCREENSHOT_AT="15,20" SCREENSHOT_DIR=slozka` | screenshoty v daných sekundách zápasu (`SCREENSHOT_VIEW=bot` = kamera na lajně bota) |

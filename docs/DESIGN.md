@@ -49,20 +49,32 @@ Zápas trvá **20–30 min**: vyhrává, kdo dostane soupeře na 0 životů, neb
 - **Postavit Special věž stojí gold + 1 diamant.** **Upgrade Special na R2 stojí gold + 1 diamant, na R3 další gold + 1 diamant.**
 - Na obě Special věže až na R3 je potřeba 6 diamantů. Kdo už diamanty nepotřebuje, dostane za bosse místo diamantu **400 g**.
 
-### D. Balíček a věže (GDD 6–8, 12)
+### D. Balíček a věže (návrh „Toner Defence“, verze 1, přijato 2026-12-06)
 
-- Do zápasu **vždy přesně 4 Basic a 2 Special** (obrazovka BALÍČEK jinak nepustí, žádná věž dvakrát). Bot losuje podle stejného pravidla.
-- **Věže se nespojují.** Rank se kupuje **upgradem za gold** (tlačítko UPGRADE, na klávesnici Enter na věži); upgrade nemění bludiště.
-- Ceny upgradu: Basic R2–R7 = 70 / 90 / 120 / 155 / 200 / 260 % ceny stavby, Special R2–R3 = 80 / 130 % (+ diamant, viz C). Procenta se počítají vždy z ceny stavby R1.
-- Násobky ranku (stat-sheet, násobí se základ R1):
+- Do zápasu **vždy přesně 4 Basic a 2 Special** (obrazovka BALÍČEK jinak nepustí, žádná věž dvakrát). Basic typy jdou brát **z libovolných frakcí**. Bot losuje podle stejného pravidla.
+- Kopií vybraných Basic věží jde postavit kolik chceš (za gold). **Special budova jen 1 kopie od každé.**
+- **5 frakcí po 6 Basic věžích**: v každé 3 útočné (základ, boss, skupina) + slow + DoT + power-up. Každá frakce má vlastní čistý build na 30 vln.
+- **Věže se nespojují.** Rank se kupuje **upgradem za gold**; upgrade nemění bludiště. Basic má **7 ranků**, Special **3**.
+- Basic: cena kroku na další rank = 1,0 / 1,5 / 2,0 / 2,5 / 3,0 / 4,0 × cena R1 (celkem do R7 **15×**). Násobky vůči R1 (nikdy z předchozího zaokrouhleného ranku):
 
-| | Damage | Interval útoku | Dosah |
+| Rank | DPS × | Útoky/s × | Dosah × |
 |---|---|---|---|
-| Basic R1–R7 | 1,00 / 1,35 / 1,80 / 2,35 / 3,05 / 3,90 / 5,00 | 1,00 / 0,96 / 0,92 / 0,88 / 0,84 / 0,80 / 0,75 | 1,00 / 1,06 / 1,12 / 1,18 / 1,24 / 1,30 / 1,36 |
-| Special R1–R3 | 1,00 / 1,65 / 2,50 | 1,00 / 0,92 / 0,84 | 1,00 / 1,08 / 1,16 |
+| R1 | 1,0000 | 1,00 | 1,00 |
+| R2 | 1,9040 | 1,12 | 1,04 |
+| R3 | 3,2125 | 1,25 | 1,08 |
+| R4 | 5,1520 | 1,40 | 1,12 |
+| R5 | 7,7810 | 1,55 | 1,16 |
+| R6 | 11,1860 | 1,70 | 1,20 |
+| R7 | 15,6325 | 1,85 | 1,25 |
 
-- Dosahy jsou ve stat-sheetu přímo v políčkách mapy, mapový násobek dosahu je proto 1,0 (`TOWER_RANGE_SCALE`).
-- Násobky nezvyšují procentní zásahy do HP, příjem goldu ani délku stunu. Snížení max HP (Alt+F4, „Skill issue.“) platí jednou na cíl.
+- Damage na zásah = DMG R1 × DPS× / útoky×. Tik DoT roste stejně jako damage na zásah. Síla slowu a procenta power-upů rostou lineárně z 1,00× (R1) na 1,25× (R7). Počet cílů splashe, chainu a multishotu s rankem neroste.
+- **Slow**: platí jen nejsilnější (silnější přepíše a obnoví trvání, slabší se zahodí); strop 50 %. Bossům dobíhá 2× rychleji (GDD 5).
+- **DoT**: na jednom creepovi jeden; silnější hodnota vyhraje, trvání se obnoví, obnovení neresetuje čas do dalšího tiku.
+- **Power-upy**: dávají bonus nejbližším jiným útočným věžím v dosahu (ne power-upům ani Special). Stejný druh se na jedné věži nesčítá (bere se nejsilnější), různé druhy se sečtou, ale nejvýš **+30 %** na stat.
+- **Frakční bonus** (+ damage věží té frakce, i DoT) podle počtu **různých typů** jedné frakce v balíčku: 2 = +2 %, 3 = +3 %, 4 = +5 %. Počítá se balíček, ne postavené věže. Special frakci nemají.
+- **Special budovy** nestřílí a dávají **globální** bonus všem vlastním věžím (nebo ekonomice / sendům). R1 / R2 / R3 = **+4 / +7 / +10 %**. Cena kroku R1→R2 = 1,0 ×, R2→R3 = 1,25 × cena R1 (celkem 3,25 ×). Stavba i každý upgrade stojí navíc diamant (viz C).
+- Návrh počítá s větší mapou (dosahy 3–4 políčka); na lajně 7 × 16 se dosahy násobí **0,85** (`TOWER_RANGE_SCALE`, přepíše `MAP_RANGE_SCALE`).
+- Bonusy se násobí: aura bosse × frakční bonus × Special × power-up.
 - **Max 75 věží** na hráče. Během vlny nejde stavět na políčko, kde stojí creep.
 
 ### E. Damage typy (GDD 5)
@@ -116,21 +128,22 @@ HP mají creepové přímo z tabulky vln (sloupec „HP mod“ z GDD 9 se u vln 
 ### H. Posílané jednotky (GDD 4.4, upřesněno 2026-11-28)
 
 - Posílá se **během vlny**, jednotka vyběhne **hned** na soupeřovu lajnu (domluveno, „příští vlna“ z GDD neplatí).
-- **Max 12 jednotek za vlnu, max 2 Mini-Bossové za vlnu.** Poslané jednotky nedávají soupeři gold za zabití.
+- **Posílat jde kolik chceš** (limit za vlnu zrušen 2026-12-06), omezuje jen gold. Poslané jednotky nedávají soupeři gold za zabití.
+- Income: každá další jednotka v pořadí dá o 1 víc (1. = +1 … 10. = +10). Express Router zrychlí jednotku při odeslání; pozdější upgrade už poslané jednotky nezrychlí.
 - HP = procento HP malého creepa vlny, která právě běží.
 
 | Jednotka (původně) | Cena | Income / tick | HP vůči vlně | Leak | Vypadá jako |
 |---|---|---|---|---|---|
 | First! (Minion z Chatu) | 25 | +1 | 70 % | 1 | Wojak |
-| Rush B (Zoomer Express) | 45 | +1 | 65 %, rychlý | 1 | Zoomer |
-| Urgentní ticket (Karen Balíček) | 80 | +2 | 130 % | 1 | Karen |
-| Soused na tvojí Wi-Fi (Wi-Fi Upír) | 120 | +3 | 115 % | 1 | Wi-Fi Upír |
-| Anti-AdBlock (AdBlock Rytíř) | 165 | +4 | 120 % + štít | 2 | AdBlock |
-| Pošli to dvěma lidem (Kopírovací Bot) | 220 | +5 | 110 % | 2 | Kopírovací Bot |
-| Viewboti (Influencer Squad) | 300 | +6 | 120 % | 2 | Influencer |
+| Rush B (Zoomer Express) | 45 | +2 | 65 %, rychlý | 1 | Zoomer |
+| Urgentní ticket (Karen Balíček) | 80 | +3 | 130 % | 1 | Karen |
+| Soused na tvojí Wi-Fi (Wi-Fi Upír) | 120 | +4 | 115 % | 1 | Wi-Fi Upír |
+| Anti-AdBlock (AdBlock Rytíř) | 165 | +5 | 120 % + štít | 2 | AdBlock |
+| Pošli to dvěma lidem (Kopírovací Bot) | 220 | +6 | 110 % | 2 | Kopírovací Bot |
+| Viewboti (Influencer Squad) | 300 | +7 | 120 % | 2 | Influencer |
 | Same-Day Packet (Chad Kurýr) | 400 | +8 | 150 % | 2 | Chad |
-| Příloha_FINAL_final.zip (Troll Tank) | 550 | +10 | 200 % | 2 | Tlustý Zombi |
-| L + ratio (Mini-Boss Ratio) | 800 | +13 | 300 % | 3 | velký Chad |
+| Příloha_FINAL_final.zip (Troll Tank) | 550 | +9 | 200 % | 2 | Tlustý Zombi |
+| L + ratio (Mini-Boss Ratio) | 800 | +10 | 300 % | 3 | velký Chad |
 
 ### I. Hlídač Pepa (GDD 3)
 
@@ -144,41 +157,51 @@ HP mají creepové přímo z tabulky vln (sloupec „HP mod“ z GDD 9 se u vln 
 | **VS BOT** | zápas 1v1 proti botovi podle pravidel výše |
 | **TEST** | hřiště: jen vlastní pole, všech 24 věží, neomezený gold i diamanty, životy se nepočítají, jednotky z panelu S kdykoli na vlastní pole bez limitu, VLNA +1 pošle další vlnu z tabulky, PRODAT = okamžitě ROZBÍT |
 
-### Věže – katalog (14 Basic + 10 Special, názvy a staty ze stat-sheetu)
+### Věže – katalog (30 Basic v 5 frakcích + 5 Special)
 
-Staty R1: cena (g) / damage / interval útoku (s) / dosah (políčka). Všechny věže mají vlastní slabý útok, i ekonomické a podpůrné.
-Číslo 14 (bývalá AFK Farma) je z hry odebrané a zůstává neobsazené, aby se neměnila ID ostatních věží.
+Staty R1: cena (g) / damage / útoky za s / dosah (políčka návrhu, ve hře × 0,85). Názvy jsou anglicky jako zbytek hry (bez diakritiky, výchozí font ji nemá). Damage typ podle role: základ fyzické, boss průrazné, skupina výbušné, slow / DoT / power-up magické.
 
-| # | Věž (původně) | Typ | Staty R1 | Co dělá |
+| # | Věž | Frakce / role | Staty R1 | Co dělá |
 |---|---|---|---|---|
-| 1 | Packet Bomb (Bramboromet) | výbušné | 60 / 18 / 1,20 / 2,00 | splash, na R7 15 % šance na stun 0,5 s |
-| 2 | Cooked (Nerfka) | fyzické | 40 / 4 / 0,25 / 1,50 | rychlá střelba, +5 % rychlost za sousední Cooked; vlastní shader věže i střely; když už jeho střela letí, další zásah se do ní přičte (méně entit) |
-| 3 | Caps Lock (Babička) | fyzické | 60 / 12 / 0,80 / 1,75 | každý 6. zásah 2× dmg + stun 1 s |
-| 4 | Wi-Fi pro hosty (Router) | magické | 60 / 7 / 0,70 / 2,00 | slow 12 %, na R7 disconnect 1,5 s |
-| 5 | Firewall na jehlách (Kaktus) | průrazné | 60 / 11 / 0,70 / 1,75 | snižuje armor, bleed |
-| 6 | CPU bez pasty (Toustovač) | výbušné | 80 / 12 / 1,10 / 1,75 | burn 8 dmg/s, na R7 exploze po smrti |
-| 7 | Glitch Injector (Muchomůrka) | magické | 60 / 5 / 0,30 / 1,20 | rychlý na krátkou vzdálenost, jed se stacky; +10 % attack speed za každý další Glitch Injector v dosahu, od 2 i +10 % dosahu; vlastní shader (vez i strela) |
-| 8 | Načítání: 99 % (Mrazák) | magické | 80 / 8 / 0,95 / 2,00 | plošný mraz: zpomalení 25 % a zamrazí až tolik cílů, kolik je rank (R1 = 1, R7 = 7) na 1,2 s; vlastní shader střely (ledový rampouch) |
-| 9 | Řetězovej mail (Tesla) | magické | 80 / 13 / 1,00 / 2,00 | chain 3 cíle, na R7 5 |
-| 10 | Aimbot.exe (Sniper) | průrazné | 100 / 42 / 1,80 / 3,25 | dlouhý dosah, kritika, poprava slabých; vlastní shader věže i střely |
-| 11 | ZIP bomba (Katapult) | výbušné | 100 / 38 / 2,00 / 2,50 | těžký splash |
-| 12 | Bass Boost 200 % (DJ) | fyzické | 80 / 10 / 0,85 / 1,75 | knockback, každých 10 s DROP |
-| 13 | Ctrl+Z (Pepa z Hospody) | fyzické | 80 / 9 / 1,00 / 1,75 | creep jde chvíli opačně po trase; vlastní shader věže i střely |
-| 15 | Zrušit Premium (Daňový úřad) | magické | 100 / 10 / 1,00 / 2,00 | cíl dostává +8 % dmg, ruší štít a heal |
-| 16 | Alt+F4 (Chuck Norris) | čisté | 240 / 45 / 1,50 / 2,00 | poprava pod 30 % HP, boss −20 % max HP |
-| 17 | „Skill issue.“ (Tchyně) | fyzické | 200 / 32 / 1,20 / 2,00 | kritika, −20 % max HP, stun bosse |
-| 18 | Přihlas se znovu (Shrek Bažina) | magické | 240 / 12 / 1,25 / 2,00 | slow 60 % (strop 50 %), vrací creepy na start |
-| 19 | RGB přidává FPS (Gigachad Gym) | fyzické | 200 / 14 / 0,90 / 1,75 | aura +dmg a rychlost věžím |
-| 20 | Těžař v prohlížeči (Doge Miner) | fyzické | 160 / 6 / 1,10 / 1,50 | 8 / 14 / 22 g za vlnu, To The Moon |
-| 21 | Desync (Trollface) | fyzické | 200 / 16 / 1,00 / 2,00 | teleport dozadu, prohození |
-| 22 | Script Kiddie (Haxor) | magické | 200 / 18 / 0,85 / 2,25 | hack, DDoS |
-| 23 | Mod na powertripu (Karen Manažerka) | magické | 200 / 15 / 0,95 / 2,25 | zpomalí a umlčí bosse |
-| 24 | Vrátit odesílateli (Černá díra do Brna) | magické | 240 / 16 / 1,30 / 2,25 | vtahuje, vrací creepa soupeři |
-| 25 | sudo ban (Admin Banhammer) | čisté | 240 / 24 / 0,90 / 2,00 | každý 5. zásah ubere část HP |
+| 1 | Caps Lock | Trolls / základ | 50 / 8 / 1,60 / 3,0 | levná rychlopalba |
+| 2 | Banhammer | Trolls / boss | 95 / 42 / 0,56 / 3,3 | +25 % do bossů a mini-bossů, cílí na nejsilnějšího |
+| 3 | Copypasta | Trolls / skupina | 85 / 14 / 0,90 / 3,1 | přeskočí na 2 další cíle do 1,3 pol. (65 %, pak ~42 %); shader Ctrl+Z |
+| 4 | Bait Post | Trolls / slow | 65 / 6 / 1,00 / 3,4 | slow 24 % na 2 s, radši nezpomalený cíl |
+| 5 | Flamewar | Trolls / DoT | 70 / 5 / 1,00 / 3,2 | DoT 4/s na 3 s, radši cíl bez DoT |
+| 6 | Hype Chat | Trolls / power-up | 80 / 5 / 1,20 / 3,0 | nejbližší útočná věž v dosahu +18 % útoků/s |
+| 7 | Document.txt | Programs / základ | 50 / 10 / 1,25 / 3,3 | bez podmínky, delší dosah |
+| 8 | This PC | Programs / boss | 100 / 25 / 0,92 / 3,6 | 3. a další zásah do stejného cíle +25 %, drží cíl |
+| 9 | Recycle Bin | Programs / skupina | 85 / 18 / 0,72 / 3,0 | splash 1,15 pol., až 3 další cíle za 45 % |
+| 10 | Hourglass | Programs / slow | 70 / 5 / 0,85 / 3,3 | slow 16 % na 2 s cíl + až 2 creepy do 0,9 pol.; shader Loading: 99 % |
+| 11 | Print Queue | Programs / DoT | 70 / 4 / 1,00 / 3,4 | DoT 5/s na 3 s, radši cíl bez DoT |
+| 12 | Shortcut.lnk | Programs / power-up | 75 / 6 / 1,00 / 3,0 | nejbližší útočná věž v dosahu +12 % dosahu |
+| 13 | Quick Scan | Antivirus / základ | 55 / 7 / 1,90 / 3,2 | velmi rychlá střelba |
+| 14 | Deep Scan | Antivirus / boss | 100 / 40 / 0,60 / 3,8 | +20 % do cíle nad 50 % HP |
+| 15 | Defragmenter | Antivirus / skupina | 90 / 16 / 0,85 / 3,2 | splash 1,3 pol., až 3 další cíle za 50 % |
+| 16 | Firewall | Antivirus / slow | 75 / 6 / 0,80 / 3,1 | slow 18 % na 2 s cíl + až 6 creepů do 0,85 pol. |
+| 17 | Quarantine | Antivirus / DoT | 75 / 6 / 0,85 / 3,4 | DoT 5/s na 3 s, regenerace cíle −35 % |
+| 18 | Security Update | Antivirus / power-up | 85 / 5 / 1,10 / 3,0 | 2 nejbližší útočné věže +8 % damage |
+| 19 | Pop-up | Viruses / základ | 50 / 6 / 2,10 / 3,0 | cílí na creepa s nejméně HP; shader Cooked |
+| 20 | Trojan | Viruses / boss | 95 / 21 / 1,05 / 3,4 | každý 4. zásah do stejného cíle +80 %, drží cíl |
+| 21 | DDoS Swarm | Viruses / skupina | 90 / 12 / 1,10 / 3,2 | zároveň střelí 2 další cíle v dosahu za 65 %; shader Glitch Injector |
+| 22 | Lag Spike | Viruses / slow | 65 / 5 / 1,15 / 3,3 | silný krátký slow 32 % na 0,9 s |
+| 23 | Worm | Viruses / DoT | 80 / 4 / 0,90 / 3,2 | DoT 5/s na 4 s |
+| 24 | Backdoor | Viruses / power-up | 85 / 5 / 1,00 / 3,5 | zasažený cíl dostává 2 s +8 % přímého damage |
+| 25 | Gaming Mouse | Hardware / základ | 55 / 9 / 1,50 / 3,1 | spolehlivý start |
+| 26 | CRT Monitor | Hardware / boss | 100 / 47 / 0,50 / 4,0 | +20 %, když je cíl ve vnější polovině dosahu; shader Aimbot.exe |
+| 27 | Keyboard | Hardware / skupina | 85 / 15 / 0,90 / 3,0 | splash 1,0 pol., až 3 další cíle za 45 % |
+| 28 | Cooling Fan | Hardware / slow | 70 / 4 / 1,00 / 3,0 | slow 15 % na 1,5 s cíl + až 3 creepy do 1,0 pol. |
+| 29 | Overheated CPU | Hardware / DoT | 75 / 5 / 0,90 / 3,0 | DoT 5/s na 3 s, polovina na 1 souseda do 0,8 pol. |
+| 30 | Power Supply | Hardware / power-up | 85 / 5 / 1,00 / 2,8 | nejbližší útočná věž v dosahu +16 % damage |
+| 31 | Accounting Daemon | Special | 140 | +4 / 7 / 10 % goldu z každého income ticku (zlomky se schovají na další tick) |
+| 32 | Toner Booster | Special | 190 | +4 / 7 / 10 % damage všech vlastních věží (i DoT) |
+| 33 | Network Repeater | Special | 150 | +4 / 7 / 10 % dosahu všech vlastních věží |
+| 34 | Clock Generator | Special | 190 | +4 / 7 / 10 % útoků/s všech vlastních věží |
+| 35 | Express Router | Special | 155 | poslané jednotky o 4 / 7 / 10 % rychlejší (zamkne se při odeslání) |
 
-V kódu jsou názvy bez diakritiky (výchozí font hry ji nemá).
+Zjednodušení proti návrhu: Defragmenter a Keyboard mají kruhový splash místo vlny / kuželu, Firewall zpomalí creepy kolem zásahu jednou (ne trvalé pole), Cooling Fan kruh místo kuželu, Hype Chat dává bonus trvale (návrh: 3 s po každém 4. útoku), Worm nepřenáší DoT po smrti cíle, Backdoor nehlídá jednu značku na věž. Bossům se slow nezeslabuje, jen jim dobíhá 2× rychleji.
 
-Parametry věží jsou v `src/tower_def.rs`, popisy schopností v `src/special.rs`. Damage typy Special věží GDD neurčuje (kromě čistého dmg u specialek), přiřadili jsme je podle schopnosti.
+Parametry věží jsou v `src/tower_def.rs`, ID a popisy schopností v `src/special.rs`, boj v `src/systems/tower_combat.rs`, bonusy (frakce, power-upy, Special) v `tower_aura_system` (`src/systems/creep.rs`).
 
 ## 4. Otevřené otázky
 

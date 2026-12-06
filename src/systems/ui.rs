@@ -197,7 +197,6 @@ pub fn tower_info_system(
     mut q_panel: Query<&mut Node, With<crate::components::TowerInfoPanel>>,
     mut q_text: Query<&mut Text, With<crate::components::TowerInfoText>>,
 ) {
-    use crate::constants::TOWER_POISON;
     let selected_tower = selected.0.map_or(false, |(r, c)| {
         towers.iter().any(|(t, _)| t.side == Side::Player && t.row == r && t.col == c)
     });
@@ -214,13 +213,14 @@ pub fn tower_info_system(
     if !selected_tower {
         let Some(kind) = held_kind else { return; };
         let def = crate::tower_def::get_tower_def(kind, 1);
-        let mut lines = vec![format!("{} - klikni na policko", def.name.to_uppercase())];
+        let faction = crate::tower_def::faction_of(kind).map_or("SPECIAL", |f| crate::tower_def::FACTIONS[f]);
+        let mut lines = vec![format!("{} - klikni na policko", def.name.to_uppercase()), format!("{} / {}", faction, crate::special::role(kind))];
         lines.push(format!("Cena: {}G{}", def.gold, if crate::systems::tower_build::tower_diamond_cost(kind) > 0 { format!(" + {} diamant", crate::systems::tower_build::tower_diamond_cost(kind)) } else { String::new() }));
         if crate::special::shoots(kind) { lines.push(format!("Poskozeni: {:.0}   Utoku: {:.2}/s", def.dmg_min, 1.0 / def.interval.max(0.1))); }
-        if def.range > 0.0 { lines.push(format!("Dosah: {:.0}", def.range)); }
+        if def.range > 0.0 { lines.push(format!("Dosah: {:.1} pol.", def.range / crate::constants::CELL)); }
         let special = crate::special::describe(kind, 1);
         if !special.is_empty() { lines.push(special); }
-        lines.push(format!("Typ: {:?}", crate::wave_def::tower_dmg_type(kind)));
+        if crate::special::shoots(kind) { lines.push(format!("Typ: {:?}", crate::wave_def::tower_dmg_type(kind))); }
         lines.push("Esc = zrusit vyber".to_string());
         let s = lines.join("\n");
         for mut t in q_text.iter_mut() { if t.0 != s { t.0 = s.clone(); } }
@@ -234,21 +234,19 @@ pub fn tower_info_system(
             let mut lines = vec![format!("{} (R{})", title.to_uppercase(), t.level)];
             let rate_mul = mods.map_or(1.0, |m| m.rate_mul);
             let dmg_mul = mods.map_or(1.0, |m| m.dmg_mul);
+            let range_mul = mods.map_or(1.0, |m| m.range_mul);
             if crate::special::shoots(t.kind) {
-                lines.push(format!("Poskozeni: {:.0}-{:.0}   Utoku: {:.2}/s", t.damage_min * dmg_mul, t.damage_max * dmg_mul, t.fire_rate * rate_mul));
+                let dmg = (t.damage_min + t.damage_max) * 0.5 * dmg_mul;
+                lines.push(format!("Poskozeni: {:.1}   Utoku: {:.2}/s   DPS: {:.1}", dmg, t.fire_rate * rate_mul, dmg * t.fire_rate * rate_mul));
+                lines.push(format!("Dosah: {:.1} pol.", t.range * range_mul / crate::constants::CELL));
             }
-            if t.range > 0.0 { lines.push(format!("Dosah: {:.0}", t.range)); }
-            let mut extra = Vec::new();
-            if t.splash > 0.0 { extra.push(format!("plosne {:.0}", t.splash)); }
-            if t.slow_max > 0.0 { extra.push(format!("zpomaleni az {:.0}%", t.slow_max * 100.0)); }
-            if t.dot_dps > 0.0 { extra.push(format!("{} {:.1}/s na {:.0}s", if t.kind == TOWER_POISON { "jed" } else { "ohen" }, t.dot_dps, t.dot_duration)); }
-            if t.chain_targets > 0 { extra.push(format!("preskok na {} dalsi", t.chain_targets)); }
-            if t.push_chance > 0.0 { extra.push(format!("{:.0}% odhozeni", t.push_chance * 100.0)); }
-            if !extra.is_empty() { lines.push(extra.join(", ")); }
             let special = crate::special::describe(t.kind, t.level);
             if !special.is_empty() { lines.push(special); }
-            if rate_mul > 1.0 || dmg_mul > 1.0 { lines.push("Posilena podporou".to_string()); }
-            lines.push(format!("Typ: {:?}  Prodej: +{}G", crate::wave_def::tower_dmg_type(t.kind), crate::systems::tower_build::sell_price(t.invested, round.phase)));
+            if rate_mul > 1.0 || dmg_mul > 1.0 || range_mul > 1.0 {
+                lines.push(format!("Bonusy: dmg +{:.0}%, rychlost +{:.0}%, dosah +{:.0}%", (dmg_mul - 1.0) * 100.0, (rate_mul - 1.0) * 100.0, (range_mul - 1.0) * 100.0));
+            }
+            let kind_line = if crate::special::shoots(t.kind) { format!("Typ: {:?}  ", crate::wave_def::tower_dmg_type(t.kind)) } else { String::new() };
+            lines.push(format!("{}Prodej: +{}G", kind_line, crate::systems::tower_build::sell_price(t.invested, round.phase)));
             lines.join("
 ")
         }
