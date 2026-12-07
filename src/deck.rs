@@ -78,22 +78,19 @@ fn deck_info(kind: u8) -> String {
 }
 
 // jedno tlacitko veze v nabidce balicku (ikona nebo barevny ctverecek + nazev)
-fn deck_tower_button(p: &mut ChildBuilder, asset_server: &AssetServer, kind: u8) {
+fn deck_tower_button(p: &mut ChildBuilder, asset_server: &AssetServer, shapes: &crate::shapes::ShapeImages, kind: u8) {
     let def = get_tower_def(kind, 1);
     p.spawn((
         Button,
-        Node { width: Val::Px(106.0), height: Val::Px(58.0), flex_direction: FlexDirection::Column, justify_content: JustifyContent::Center, align_items: AlignItems::Center, row_gap: Val::Px(3.0), border: UiRect::all(Val::Px(2.0)), ..default() },
+        Node { width: Val::Px(106.0), height: Val::Px(64.0), flex_direction: FlexDirection::Column, justify_content: JustifyContent::Center, align_items: AlignItems::Center, row_gap: Val::Px(3.0), border: UiRect::all(Val::Px(2.0)), ..default() },
         BackgroundColor(Color::srgb(0.18, 0.18, 0.2)),
         BorderColor(Color::NONE),
         DeckTowerButton(kind),
     )).with_children(|b| {
         match tower_icon_path(kind) {
             Some(path) => { b.spawn((ImageNode::new(asset_server.load(path)), Node { width: Val::Px(24.0), height: Val::Px(24.0), ..default() })); }
-            None => {
-                b.spawn((Node { width: Val::Px(24.0), height: Val::Px(24.0), justify_content: JustifyContent::Center, align_items: AlignItems::Center, ..default() }, BackgroundColor(def.color))).with_children(|sq| {
-                    sq.spawn((Text::new(crate::constants::tower_tag(kind)), TextFont { font_size: 9.0, ..default() }, TextColor(Color::BLACK)));
-                });
-            }
+            // tvar podle role (trojuhelnik power-up, kosoctverec damage, dvojity obrys skupinova, hvezda Special)
+            None => crate::shapes::spawn_shape_icon(b, shapes, kind, 30.0, ()),
         }
         // nazev se zalamuje do sirky dlazdice, aby se vesel i na uzky displej telefonu
         b.spawn(Node { width: Val::Px(100.0), justify_content: JustifyContent::Center, ..default() }).with_children(|n| {
@@ -102,7 +99,7 @@ fn deck_tower_button(p: &mut ChildBuilder, asset_server: &AssetServer, kind: u8)
     });
 }
 
-pub fn spawn_deck_screen(mut commands: Commands, asset_server: Res<AssetServer>, insets: Res<crate::resources::SafeInsets>) {
+pub fn spawn_deck_screen(mut commands: Commands, asset_server: Res<AssetServer>, shapes: Res<crate::shapes::ShapeImages>, insets: Res<crate::resources::SafeInsets>) {
     commands.insert_resource(DeckTab(0));
     // calounky musime respektovat i tady: systemove listy telefonu prekryvaji spodek obrazovky a HOTOVO pod nimi neslo zmacknout
     let pad_top = insets.top + 4.0;
@@ -152,7 +149,7 @@ pub fn spawn_deck_screen(mut commands: Commands, asset_server: Res<AssetServer>,
                 },
                 DeckGroup(tab),
             )).with_children(|g| {
-                for kind in tab_kinds(tab) { deck_tower_button(g, &asset_server, kind); }
+                for kind in tab_kinds(tab) { deck_tower_button(g, &asset_server, &shapes, kind); }
             });
         }
         // co uz je v balicku

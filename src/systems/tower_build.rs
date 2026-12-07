@@ -324,6 +324,7 @@ pub fn build_choice_display_system(
     towers: Query<&Tower>,
     mut panel: Query<&mut Node, With<BuildTowerPanel>>,
     mut choices: Query<(&BuildTowerButton, &mut BackgroundColor), Without<BuildTowerPanel>>,
+    mut icons: Query<(&crate::components::BuildTowerShape, &mut ImageNode)>,
 ) {
     let empty_cell = selected_cell.0.map_or(false, |(row, col)| {
         !towers.iter().any(|tower| tower.side == Side::Player && tower.row == row && tower.col == col)
@@ -332,20 +333,17 @@ pub fn build_choice_display_system(
     for mut node in &mut panel {
         node.display = if show { Display::Flex } else { Display::None };
     }
-    // na co mam gold (a diamant u Special), to sviti barvou veze; na co nemam, je tmave
+    // na co mam gold, to sviti barvou veze (tvar); na co nemam, je tvar tmavy; vybrana vez = zlute pozadi
     let st = sides.get(Side::Player);
     for (choice, mut color) in &mut choices {
-        let in_deck = st.deck.contains(&choice.0);
-        let affordable = st.gold >= tower_build_cost(choice.0);
-        color.0 = if held.0 == Some(choice.0) {
-            Color::srgb(0.55, 0.43, 0.12)
-        } else if !in_deck {
-            Color::srgb(0.10, 0.10, 0.12) // zamceno: neni v balicku
-        } else if affordable {
-            get_tower_def(choice.0, 1).color
-        } else {
-            Color::srgb(0.18, 0.18, 0.2) // nema gold / diamant
-        };
+        let want = if held.0 == Some(choice.0) { Color::srgb(0.55, 0.43, 0.12) } else { Color::srgb(0.14, 0.14, 0.16) };
+        if color.0 != want { color.0 = want; }
+    }
+    for (icon, mut img) in &mut icons {
+        let in_deck = st.deck.contains(&icon.0);
+        let affordable = st.gold >= tower_build_cost(icon.0);
+        let want = if in_deck && affordable { get_tower_def(icon.0, 1).color } else { Color::srgb(0.25, 0.25, 0.28) };
+        if img.color != want { img.color = want; }
     }
 }
 

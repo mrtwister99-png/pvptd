@@ -1,6 +1,8 @@
 // TVARY VEZI: podpurne (power-up) veze = trojuhelnik, veze co davaji damage = kosoctverec,
 // Special budovy (symboly pod cilem) = hvezda. Barva zustava podle frakce (tower_def::faction_shade).
+// Skupinove veze (splash / chain / multishot, 3. vez frakce) maji dvojity obrys.
 // Shaderove veze maji vlastni vzhled, dostanou pod sebe jen kosoctvercovou podlozku v barve frakce.
+// Pro UI (balicek, nabidka stavby) jsou tytez tvary jako bile obrazky, barvi se pres ImageNode.color.
 use bevy::prelude::*;
 use bevy::render::mesh::{Indices, PrimitiveTopology};
 use bevy::render::render_asset::RenderAssetUsages;
@@ -16,6 +18,11 @@ pub fn tower_shape(kind: u8) -> TowerShape {
     if crate::constants::is_special_tower(kind) { TowerShape::Star }
     else if crate::special::is_support(kind) { TowerShape::Triangle }
     else { TowerShape::Rhombus }
+}
+
+// skupinova vez (3. ve frakci: Copypasta, Recycle Bin, Defragmenter, DDoS Swarm, Keyboard) = dvojity obrys
+pub fn double_outline(kind: u8) -> bool {
+    crate::special::shoots(kind) && (kind - 1) % 6 == 2
 }
 
 #[derive(Resource)]
@@ -61,6 +68,97 @@ pub fn setup_shape_meshes(mut commands: Commands, mut meshes: ResMut<Assets<Mesh
 #[derive(Component)]
 pub struct TowerShapeOutline;
 
+// obrys tvaru v jednotkach [-1, 1] (spicka nahoru)
+fn shape_polygon(shape: TowerShape) -> Vec<Vec2> {
+    match shape {
+        TowerShape::Triangle => vec![Vec2::new(0.0, 0.95), Vec2::new(-1.0, -0.8), Vec2::new(1.0, -0.8)],
+        TowerShape::Rhombus => vec![Vec2::new(0.0, 1.0), Vec2::new(1.0, 0.0), Vec2::new(0.0, -1.0), Vec2::new(-1.0, 0.0)],
+        TowerShape::Star => (0..10).map(|i| {
+            let r = if i % 2 == 0 { 1.0 } else { 0.48 };
+            let a = std::f32::consts::FRAC_PI_2 + i as f32 * std::f32::consts::PI / 5.0;
+            Vec2::new(r * a.cos(), r * a.sin())
+        }).collect(),
+    }
+}
+
+fn inside(poly: &[Vec2], p: Vec2) -> bool {
+    let mut c = false;
+    let n = poly.len();
+    for i in 0..n {
+        let (a, b) = (poly[i], poly[(i + 1) % n]);
+        if (a.y > p.y) != (b.y > p.y) && p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x { c = !c; }
+    }
+    c
+}
+
+fn edge_dist(poly: &[Vec2], p: Vec2) -> f32 {
+    let n = poly.len();
+    (0..n).map(|i| {
+        let (a, b) = (poly[i], poly[(i + 1) % n]);
+        let t = ((p - a).dot(b - a) / (b - a).length_squared()).clamp(0.0, 1.0);
+        (p - (a + (b - a) * t)).length()
+    }).fold(f32::MAX, f32::min)
+}
+
+// bily tvar s cernym obrysem (u skupinovych dvojitym): RGBA pixely size x size
+pub fn shape_pixels(shape: TowerShape, double: bool, size: u32) -> Vec<u8> {
+    let poly = shape_polygon(shape);
+    let px = 2.0 / size as f32; // jeden pixel v jednotkach tvaru
+    let line = 2.5 * px;
+    let mut out = vec![0u8; (size * size * 4) as usize];
+    for y in 0..size {
+        for x in 0..size {
+            let p = Vec2::new((x as f32 + 0.5) * px - 1.0, 1.0 - (y as f32 + 0.5) * px);
+            if !inside(&poly, p) { continue; }
+            let d = edge_dist(&poly, p);
+            let black = d < line || (double && d >= 2.0 * line && d < 3.0 * line);
+            let v = if black { 0 } else { 255 };
+            let alpha = (d / px).clamp(0.0, 1.0); // vyhlazeny okraj
+            let i = ((y * size + x) * 4) as usize;
+            out[i..i + 4].copy_from_slice(&[v, v, v, (alpha * 255.0) as u8]);
+        }
+    }
+    out
+}
+
+// obrazky tvaru pro UI: klic (tvar, dvojity obrys)
+#[derive(Resource, Default)]
+pub struct ShapeImages(pub HashMap<(u8, bool), Handle<Image>>);
+
+impl ShapeImages {
+    pub fn for_kind(&self, kind: u8) -> Handle<Image> {
+        self.0.get(&(tower_shape(kind) as u8, double_outline(kind))).cloned().unwrap_or_default()
+    }
+}
+
+pub fn setup_shape_images(mut commands: Commands, mut images: ResMut<Assets<Image>>) {
+    use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
+    const SIZE: u32 = 64;
+    let mut map = HashMap::new();
+    for shape in [TowerShape::Triangle, TowerShape::Rhombus, TowerShape::Star] {
+        for double in [false, true] {
+            let img = Image::new(Extent3d { width: SIZE, height: SIZE, depth_or_array_layers: 1 }, TextureDimension::D2, shape_pixels(shape, double, SIZE), TextureFormat::Rgba8UnormSrgb, RenderAssetUsages::default());
+            map.insert((shape as u8, double), images.add(img));
+        }
+    }
+    commands.insert_resource(ShapeImages(map));
+}
+
+// tvar veze jako UI ikona (obarvena barvou veze) se zkratkou uprostred
+pub fn spawn_shape_icon(p: &mut ChildBuilder, images: &ShapeImages, kind: u8, size: f32, extra: impl Bundle) {
+    let def = get_tower_def(kind, 1);
+    let c = def.color.to_srgba();
+    let text = if c.red + c.green + c.blue < 1.0 { Color::WHITE } else { Color::BLACK };
+    let text_top = if tower_shape(kind) == TowerShape::Triangle { size * 0.18 } else { 0.0 };
+    p.spawn((
+        ImageNode { image: images.for_kind(kind), color: def.color, ..default() },
+        Node { width: Val::Px(size), height: Val::Px(size), justify_content: JustifyContent::Center, align_items: AlignItems::Center, padding: UiRect::top(Val::Px(text_top)), ..default() },
+        extra,
+    )).with_children(|sq| {
+        sq.spawn((Text::new(crate::constants::tower_tag(kind)), TextFont { font_size: (size * 0.27).clamp(8.0, 11.0), ..default() }, TextColor(text)));
+    });
+}
+
 // nova vez (i po upgradu, vez se respawnuje): ctverecek -> tvar podle role, cerny obrys za nim
 pub fn tower_shape_system(
     mut commands: Commands,
@@ -74,19 +172,28 @@ pub fn tower_shape_system(
     for (e, tower) in q.iter() {
         let kind = tower.kind;
         let mesh = shapes.get(tower_shape(kind));
+        let double = double_outline(kind);
         if crate::fx::shader_tower(kind) {
             // shader kresli vez sam; podlozka v barve frakce ukaze tvar (kosoctverec)
             let col = get_tower_def(kind, 1).color.with_alpha(0.55);
             let mat = plate_cache.entry(kind).or_insert_with(|| materials.add(ColorMaterial::from_color(col))).clone();
+            let outline = shapes.outline.clone();
             commands.entity(e).with_children(|p| {
                 p.spawn((Mesh2d(mesh.clone()), MeshMaterial2d(mat), Transform::from_xyz(0.0, 0.0, -0.5).with_scale(Vec3::splat(1.15)), TowerShapeOutline));
+                if double { p.spawn((Mesh2d(mesh.clone()), MeshMaterial2d(outline), Transform::from_xyz(0.0, 0.0, -0.6).with_scale(Vec3::splat(1.27)), TowerShapeOutline)); }
             });
             continue;
         }
         let col = get_tower_def(kind, 1).color;
         let mat = cache.entry(kind).or_insert_with(|| materials.add(ColorMaterial::from_color(col))).clone();
-        commands.entity(e).remove::<Sprite>().insert((Mesh2d(mesh.clone()), MeshMaterial2d(mat))).with_children(|p| {
-            p.spawn((Mesh2d(mesh), MeshMaterial2d(shapes.outline.clone()), Transform::from_xyz(0.0, 0.0, -0.1).with_scale(Vec3::splat(1.14)), TowerShapeOutline));
+        let outline = shapes.outline.clone();
+        commands.entity(e).remove::<Sprite>().insert((Mesh2d(mesh.clone()), MeshMaterial2d(mat.clone()))).with_children(|p| {
+            // obrys: cerna / (u skupinovych) barva veze / cerna - vrstvy za sebou, kazda o kus vetsi
+            let layers: &[(f32, bool)] = if double { &[(1.10, true), (1.20, false), (1.30, true)] } else { &[(1.14, true)] };
+            for (i, &(scale, black)) in layers.iter().enumerate() {
+                let m = if black { outline.clone() } else { mat.clone() };
+                p.spawn((Mesh2d(mesh.clone()), MeshMaterial2d(m), Transform::from_xyz(0.0, 0.0, -0.1 * (i + 1) as f32).with_scale(Vec3::splat(scale)), TowerShapeOutline));
+            }
         });
     }
 }
@@ -102,6 +209,17 @@ mod tests {
             assert_eq!(tower_shape(kind), want, "vez {}", kind);
         }
         for kind in 31..=35u8 { assert_eq!(tower_shape(kind), TowerShape::Star); }
+    }
+
+    #[test]
+    fn group_towers_have_a_double_outline() {
+        let doubles: Vec<u8> = (1..=35u8).filter(|&k| double_outline(k)).collect();
+        assert_eq!(doubles, vec![3, 9, 15, 21, 27]);
+        // dvojity obrys = uvnitr tvaru je i druhy cerny prouzek
+        let single = shape_pixels(TowerShape::Rhombus, false, 64);
+        let double = shape_pixels(TowerShape::Rhombus, true, 64);
+        let black = |px: &[u8]| px.chunks(4).filter(|c| c[3] > 200 && c[0] == 0).count();
+        assert!(black(&double) > black(&single) * 3 / 2);
     }
 
     #[test]

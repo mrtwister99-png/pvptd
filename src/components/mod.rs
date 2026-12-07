@@ -149,6 +149,7 @@ pub struct Bullet {
 #[derive(Component)] pub struct IncomeText;
 #[derive(Component)] pub struct BuildTowerPanel;
 #[derive(Component)] pub struct BuildTowerButton(pub u8);
+#[derive(Component)] pub struct BuildTowerShape(pub u8); // tvar veze uvnitr tlacitka nabidky stavby
 
 // UPGRADE / PRODAT: popisky tlacitek a probihajici prodej veze
 #[derive(Component)] pub struct UpgradeLabel;

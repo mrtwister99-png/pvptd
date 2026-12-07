@@ -34,7 +34,7 @@ pub fn main() {
         .add_plugins(fx::FxPlugin)
         .init_state::<AppState>()
         .add_systems(Startup, spawn_camera)
-        .add_systems(Startup, shapes::setup_shape_meshes)
+        .add_systems(Startup, (shapes::setup_shape_meshes, shapes::setup_shape_images))
         .add_systems(Update, shapes::tower_shape_system)
         .add_systems(Startup, autoplay_system)
         .add_systems(Update, dev_screenshot_system.run_if(in_state(AppState::Playing).or(in_state(AppState::DeckSelect))))
@@ -343,6 +343,7 @@ fn setup(
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<ColorMaterial>>,
     mut range_mats: ResMut<Assets<fx::RangeMaterial>>,
+    shape_images: Res<shapes::ShapeImages>,
 ) {
     // kamera se spousti uz v menu (menu::spawn_camera)
     for st in sides.0.iter_mut() { st.path.dist = compute_path(&st.grid.blocked); }
@@ -721,15 +722,14 @@ fn setup(
                 ..default()
             }).with_children(|row| {
                 for &kind in kinds.iter() {
-                    let def = tower_def::get_tower_def(kind, 1);
-                    let in_deck = player_deck.contains(&kind);
+                    // tlacitko = tvar veze (barvu tvaru a pozadi nastavuje build_menu_display podle goldu)
                     row.spawn((
                         Button,
                         Node { width: Val::Px(44.0), height: Val::Px(40.0), justify_content: JustifyContent::Center, align_items: AlignItems::Center, ..default() },
-                        BackgroundColor(if in_deck { def.color } else { Color::srgb(0.14, 0.14, 0.16) }),
+                        BackgroundColor(Color::srgb(0.14, 0.14, 0.16)),
                         BuildTowerButton(kind),
                     )).with_children(|button| {
-                        button.spawn((Text::new(constants::tower_tag(kind)), TextFont { font_size: 10.0, ..default() }, TextColor(Color::WHITE)));
+                        shapes::spawn_shape_icon(button, &shape_images, kind, 38.0, components::BuildTowerShape(kind));
                     });
                 }
             });
