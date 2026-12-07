@@ -11,6 +11,7 @@ use crate::tower_def::get_tower_def;
 pub const SPECIAL_MAX_RANK: u32 = 3;
 const SLOT: f32 = 44.0; // velikost symbolu
 const GAP: f32 = 10.0;
+const EMPTY: Color = Color::srgb(0.3, 0.3, 0.34); // nekoupena budova
 // stred symbolu pod spodnim okrajem lajny (cilova cara)
 pub const SLOT_Y: f32 = LANE_Y - LANE_H / 2.0 - SLOT / 2.0 - 10.0;
 
@@ -58,18 +59,21 @@ fn slot_x(side: Side, n: usize, i: usize) -> f32 {
 }
 
 // OnEnter(Playing) po setup: symboly Special budov pod cilem obou lajn (v TESTu jen hracova)
-pub fn spawn_special_slots(mut commands: Commands, sides: Res<Sides>, mode: Res<crate::resources::GameMode>) {
+pub fn spawn_special_slots(mut commands: Commands, sides: Res<Sides>, mode: Res<crate::resources::GameMode>, shapes: Res<crate::shapes::ShapeMeshes>, mut materials: ResMut<Assets<ColorMaterial>>) {
+    let frame_mat = materials.add(ColorMaterial::from_color(Color::srgb(1.0, 0.85, 0.2)));
     let lanes: &[Side] = if mode.is_test() { &[Side::Player] } else { &Side::ALL };
     for &side in lanes {
         let kinds = deck_specials(&sides.get(side).deck);
         for (i, &kind) in kinds.iter().enumerate() {
             let x = slot_x(side, kinds.len(), i);
+            // hvezda (Special) - kazdy symbol ma vlastni material, barva se meni podle ranku
             commands.spawn((
-                Sprite { color: Color::srgb(0.12, 0.12, 0.14), custom_size: Some(Vec2::splat(SLOT)), ..default() },
+                Mesh2d(shapes.star.clone()),
+                MeshMaterial2d(materials.add(ColorMaterial::from_color(EMPTY))),
                 Transform::from_xyz(x, SLOT_Y, 4.0),
                 SpecialSlot { side, kind },
             )).with_children(|p| {
-                p.spawn((Sprite { color: Color::srgb(1.0, 0.85, 0.2), custom_size: Some(Vec2::splat(SLOT + 6.0)), ..default() }, Transform::from_xyz(0.0, 0.0, -0.1), Visibility::Hidden, SpecialSlotFrame));
+                p.spawn((Mesh2d(shapes.star.clone()), MeshMaterial2d(frame_mat.clone()), Transform::from_xyz(0.0, 0.0, -0.1).with_scale(Vec3::splat(1.25)), Visibility::Hidden, SpecialSlotFrame));
                 p.spawn((Text2d::new(tower_tag(kind)), TextFont { font_size: 11.0, ..default() }, TextColor(Color::WHITE), Transform::from_xyz(0.0, 7.0, 0.1)));
                 p.spawn((Text2d::new(""), TextFont { font_size: 10.0, ..default() }, TextColor(Color::WHITE), Transform::from_xyz(0.0, -9.0, 0.1), SpecialSlotRank));
             });
@@ -84,7 +88,8 @@ pub fn special_slot_display_system(
     mut last_diamonds: Local<i32>,
     mut msg: Query<(&mut GuardianMsg, &mut Visibility), Without<SpecialSlotFrame>>,
     mut msg_text: Query<&mut Text, With<GuardianMsgText>>,
-    mut q_slots: Query<(&SpecialSlot, &mut Sprite, &Children)>,
+    mut materials: ResMut<Assets<ColorMaterial>>,
+    q_slots: Query<(&SpecialSlot, &MeshMaterial2d<ColorMaterial>, &Children)>,
     mut q_frame: Query<&mut Visibility, With<SpecialSlotFrame>>,
     mut q_rank: Query<&mut Text2d, With<SpecialSlotRank>>,
 ) {
@@ -95,10 +100,12 @@ pub fn special_slot_display_system(
         for (mut m, mut vis) in msg.iter_mut() { m.timer = Timer::from_seconds(4.0, TimerMode::Once); *vis = Visibility::Visible; }
     }
     *last_diamonds = diamonds;
-    for (slot, mut sprite, children) in q_slots.iter_mut() {
+    for (slot, mat, children) in q_slots.iter() {
         let rank = crate::special::special_index(slot.kind).map_or(0, |i| sides.get(slot.side).special_ranks[i]);
-        let col = if rank > 0 { get_tower_def(slot.kind, 1).color } else { Color::srgb(0.12, 0.12, 0.14) };
-        if sprite.color != col { sprite.color = col; }
+        let col = if rank > 0 { get_tower_def(slot.kind, 1).color } else { EMPTY };
+        if materials.get(&mat.0).is_some_and(|m| m.color != col) {
+            if let Some(m) = materials.get_mut(&mat.0) { m.color = col; }
+        }
         let buyable = slot.side == Side::Player && can_buy_special(&sides, slot.side, slot.kind);
         let label = match rank { 0 if slot.side == Side::Player => "1 dia".to_string(), 0 => "---".to_string(), r => format!("R{}", r) };
         for &c in children.iter() {

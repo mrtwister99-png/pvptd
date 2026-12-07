@@ -10,6 +10,7 @@ mod menu;
 mod deck;
 mod special;
 mod special_slots;
+mod shapes;
 mod fx;
 use constants::{COLS, ROWS, CELL, LANE_W, LANE_H, LANE_Y, FINISH_EXTRA_ROWS, SAFE_TOP, SAFE_BOTTOM, CAM_BASE_Y};
 use resources::*;
@@ -33,6 +34,8 @@ pub fn main() {
         .add_plugins(fx::FxPlugin)
         .init_state::<AppState>()
         .add_systems(Startup, spawn_camera)
+        .add_systems(Startup, shapes::setup_shape_meshes)
+        .add_systems(Update, shapes::tower_shape_system)
         .add_systems(Startup, autoplay_system)
         .add_systems(Update, dev_screenshot_system.run_if(in_state(AppState::Playing).or(in_state(AppState::DeckSelect))))
         .add_systems(Update, autoplay_exit_system.after(despawn_dead_and_count).after(round_system).run_if(in_state(AppState::Playing)))
