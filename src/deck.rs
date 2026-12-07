@@ -19,6 +19,17 @@ use crate::tower_def::get_tower_def;
 #[derive(Resource, Default)] pub struct DeckTab(pub usize);
 pub const DECK_TABS: usize = 6;
 
+// barva zalozky = barva frakce (vybrana jasnejsi, ostatni ztlumene); Special sedomodra
+pub fn tab_color(tab: usize, active: bool) -> Color {
+    let (r, g, b) = match tab {
+        3 => (0.42, 0.42, 0.46), // Viruses: cerna by na tmavem pozadi splynula
+        0..=4 => crate::tower_def::FACTION_SHADES[tab][0],
+        _ => (0.35, 0.55, 0.7),
+    };
+    let k = if active { 0.8 } else { 0.38 };
+    Color::srgb(r * k, g * k, b * k)
+}
+
 // veze jedne zalozky (frakce nebo Special)
 pub fn tab_kinds(tab: usize) -> Vec<u8> {
     ALL_TOWERS.iter().map(|t| t.0).filter(|&k| match crate::tower_def::faction_of(k) {
@@ -239,8 +250,8 @@ pub fn deck_display_system(
     // zalozka: zvyraznena ta otevrena, zluty okraj = mas z ni neco v balicku
     for (t, mut border, mut bg) in q_tabs.iter_mut() {
         let has = deck.0.iter().any(|k| tab_kinds(t.0).contains(k));
-        border.0 = if has { Color::srgb(1.0, 0.85, 0.2) } else { Color::NONE };
-        bg.0 = if t.0 == tab.0 { Color::srgb(0.25, 0.4, 0.6) } else { Color::srgb(0.18, 0.18, 0.2) };
+        border.0 = if has { Color::WHITE } else { Color::NONE };
+        bg.0 = tab_color(t.0, t.0 == tab.0);
     }
     let names: Vec<String> = deck.0.iter().map(|&k| get_tower_def(k, 1).name.to_uppercase()).collect();
     let chosen = if names.is_empty() { "Balicek je prazdny".to_string() } else { format!("V balicku: {}", names.join(", ")) };

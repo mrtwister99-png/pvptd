@@ -108,6 +108,20 @@ pub fn special_bonus(rank: u32) -> f32 {
     if rank == 0 { 0.0 } else { SPECIAL_BONUS[(rank.min(3) - 1) as usize] }
 }
 
+// barvy frakci: kazda vez frakce ma vlastni odstin (poradi [zaklad, boss, skupina, slow, DoT, power-up])
+// Trolls modra, Programs cervena, Antivirus zluta, Viruses cerna (tmave sede, aby byly na poli videt), Hardware zelena
+pub const FACTION_SHADES: [[(f32, f32, f32); 6]; 5] = [
+    [(0.35, 0.55, 1.00), (0.10, 0.20, 0.70), (0.55, 0.80, 1.00), (0.20, 0.70, 0.95), (0.15, 0.35, 0.85), (0.45, 0.45, 0.95)],
+    [(1.00, 0.35, 0.35), (0.65, 0.05, 0.10), (1.00, 0.55, 0.50), (0.90, 0.20, 0.40), (0.80, 0.15, 0.10), (0.95, 0.40, 0.55)],
+    [(1.00, 0.90, 0.30), (0.80, 0.60, 0.05), (1.00, 0.95, 0.60), (0.95, 0.75, 0.20), (0.85, 0.80, 0.10), (1.00, 0.85, 0.45)],
+    [(0.22, 0.22, 0.24), (0.06, 0.06, 0.07), (0.34, 0.34, 0.37), (0.16, 0.16, 0.20), (0.12, 0.10, 0.12), (0.28, 0.26, 0.30)],
+    [(0.30, 0.85, 0.35), (0.05, 0.50, 0.15), (0.60, 0.95, 0.55), (0.25, 0.75, 0.55), (0.45, 0.70, 0.10), (0.15, 0.65, 0.30)],
+];
+pub fn faction_shade(faction: usize, slot: usize) -> Color {
+    let (r, g, b) = FACTION_SHADES[faction.min(4)][slot.min(5)];
+    Color::srgb(r, g, b)
+}
+
 // barva veze (strely, ctverecek) bez prepoctu ranku
 pub fn tower_color(kind: u8) -> Color { base_tower_def(kind).color }
 
@@ -161,7 +175,7 @@ fn base_tower_def(kind: u8) -> TowerDef {
     use Color as C;
     use SupportStat::*;
     use TargetMode::*;
-    match kind {
+    let mut d = match kind {
         // === TROLLS: levny zacatek, huste skupiny, soustredena palba ===
         CAPS_LOCK => make("Caps Lock", 50, 8.0, 1.60, 3.0, C::srgb(0.85, 0.85, 0.3)),
         BANHAMMER => {
@@ -270,7 +284,9 @@ fn base_tower_def(kind: u8) -> TowerDef {
         CLOCK_GENERATOR => make("Clock Generator", 190, 0.0, 1.0, 0.0, C::srgb(0.6, 0.4, 0.95)),
         EXPRESS_ROUTER => make("Express Router", 155, 0.0, 1.0, 0.0, C::srgb(0.3, 0.9, 0.4)),
         _ => make("Unknown", 999, 1.0, 1.0, 2.0, C::srgb(0.5, 0.5, 0.5)),
-    }
+    };
+    if let Some(f) = faction_of(kind) { d.color = faction_shade(f, ((kind - 1) % TOWERS_PER_FACTION) as usize); }
+    d
 }
 
 #[cfg(test)]
