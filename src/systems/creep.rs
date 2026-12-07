@@ -548,7 +548,8 @@ pub fn update_hp_bar(
 
 // smrt a pruchod creepu (GDD 2 a 4): kill gold podle typu, boss = diamant (nebo 400 g) + 150 g, Kopirovaci Bot se rozpadne,
 // pruchod = pretahovana o zivoty (od vlny 26 bere aspon 2 a dava o 1 mene), propusteny boss da diamant souperi,
-// po vlne 30 pri sudden death konci zapas prvnim pruchodem
+// creep, ktery prosel, jde lajnou znovu odshora se zbylym HP (a pri dalsim pruchodu zase bere zivoty);
+// boss, ktery uz jednou prosel, pri zabiti diamant neda. Po vlne 30 pri sudden death konci zapas prvnim pruchodem
 pub fn despawn_dead_and_count(
     mut commands: Commands,
     mut sides: ResMut<Sides>,
@@ -560,12 +561,12 @@ pub fn despawn_dead_and_count(
     asset_server: Res<AssetServer>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<ColorMaterial>>,
-    q_creeps: Query<(Entity, &Transform, &Health, &MaxHealth, &Creep, &Side, Has<SentUnit>, Option<&crate::components::DeathExplosion>, Has<CopyOnDeath>, Option<&Boss>), With<Creep>>,
+    q_creeps: Query<(Entity, &Transform, &Health, &MaxHealth, &Creep, &Side, Has<SentUnit>, Option<&crate::components::DeathExplosion>, Has<CopyOnDeath>, Option<&Boss>, Has<crate::components::Leaked>), With<Creep>>,
     mode: Res<GameMode>,
 ) {
     let mut blasts = Vec::new();
     let now = time.elapsed_secs();
-    for (e, tf, hp, max_hp, creep, &side, sent, death_explosion, copies, boss) in q_creeps.iter() {
+    for (e, tf, hp, max_hp, creep, &side, sent, death_explosion, copies, boss, leaked) in q_creeps.iter() {
         let pos = tf.translation.truncate();
         if over.0.is_some() && hp.0 <= 0.0 {
             commands.entity(e).despawn_recursive();
@@ -587,12 +588,15 @@ pub fn despawn_dead_and_count(
             let mul = if st.gold_boost_timer > 0.0 { 2 } else { 1 };
             st.gold += creep.kill_gold * mul;
             if boss.is_some() {
-                award_boss_diamond(&mut sides, side);
+                if !leaked { award_boss_diamond(&mut sides, side); } // boss na druhem pruchodu diamant neda
                 if wave.0 >= gdd::LAST_WAVE { stats.last_boss_kill[side.idx()] = Some(now); }
             }
         } else if tf.translation.y < LANE_Y - LANE_H / 2.0 - 10.0 {
-            commands.entity(e).despawn_recursive();
-            if over.0.is_some() || mode.is_test() { continue; } // po konci zapasu / v testu se uz nic nepocita
+            if over.0.is_some() || mode.is_test() { commands.entity(e).despawn_recursive(); continue; } // po konci zapasu / v testu se uz nic nepocita
+            // jde znovu odshora te same lajny se zbylym HP
+            let x = side.lane_x() + rand::thread_rng().gen_range(-LANE_W * 0.35..LANE_W * 0.35);
+            let top = Vec3::new(x, LANE_Y + LANE_H / 2.0 + crate::constants::SPAWN_ABOVE, tf.translation.z);
+            commands.entity(e).insert((Transform::from_translation(top), crate::components::Leaked)).remove::<Knockback>();
             let (loser, winner) = (side, side.other());
             if stats.first_leak.is_none() {
                 stats.first_leak = Some(crate::resources::LeakRecord {
@@ -611,8 +615,8 @@ pub fn despawn_dead_and_count(
             let lost = lost.min(sides.get(loser).lives);
             sides.get_mut(loser).lives -= lost;
             sides.get_mut(winner).lives = (sides.get(winner).lives + gained.min(lost)).min(TOTAL_LIVES);
-            if let Some(b) = boss {
-                award_boss_diamond(&mut sides, winner); // propusteny boss: diamant dostane souper
+            if let Some(b) = boss.filter(|_| !leaked) {
+                award_boss_diamond(&mut sides, winner); // propusteny boss (poprve): diamant dostane souper
                 if b.kind == BossKind::DanovyUrad { let st = sides.get_mut(loser); st.gold = (st.gold - gdd::URAD_LEAK_GOLD).max(0); }
             }
             if sides.get(loser).lives == 0 && std::env::var("SIM_ENDLESS").is_err() { // SIM_ENDLESS=1: simulace bot vs bot nekonci
@@ -624,7 +628,7 @@ pub fn despawn_dead_and_count(
     }
     // smrtici exploze (Toustovac R7): zasahne okolni creepy te same lajny
     for (origin, side, pos, damage, radius) in blasts {
-        for (target, tf, hp, _, _, &target_side, _, _, _, _) in q_creeps.iter() {
+        for (target, tf, hp, _, _, &target_side, _, _, _, _, _) in q_creeps.iter() {
             if target == origin || hp.0 <= 0.0 || target_side != side { continue; }
             if tf.translation.truncate().distance_squared(pos) <= radius * radius {
                 commands.entity(target).insert(Health(hp.0 - damage));
@@ -1454,11 +1458,19 @@ mod tests {
         assert_eq!(first.wave, 26);
         assert_eq!(first.side, Side::Player);
 
+        // creep, ktery prosel, jde znovu odshora se zbylym HP, takze kolo dal bezi
         app.update();
-        assert_eq!(
-            app.world().resource::<RoundState>().phase,
-            RoundPhase::Pause
-        );
+        let tf = app.world().get::<Transform>(survivor).unwrap();
+        assert!(tf.translation.y > LANE_Y + LANE_H / 2.0);
+        assert_eq!(app.world().get::<Health>(survivor).unwrap().0, 100.0);
+        assert!(app.world().get::<crate::components::Leaked>(survivor).is_some());
+        assert_eq!(app.world().resource::<RoundState>().phase, RoundPhase::Running);
+
+        // az kdyz ho nekdo zabije, kolo skonci
+        app.world_mut().get_mut::<Health>(survivor).unwrap().0 = 0.0;
+        app.update();
+        app.update();
+        assert_eq!(app.world().resource::<RoundState>().phase, RoundPhase::Pause);
     }
 
     #[test]
@@ -1528,6 +1540,21 @@ mod tests {
         let sides = app.world().resource::<Sides>();
         assert_eq!(sides.get(Side::Player).diamonds, 0);
         assert_eq!(sides.get(Side::Bot).diamonds, 1);
+
+        // boss jde znovu; kdyz projde podruhe, souper uz diamant nedostane
+        let mut q = app.world_mut().query_filtered::<(Entity, &Transform), With<Boss>>();
+        let (e, tf) = q.single(app.world());
+        assert!(tf.translation.y > LANE_Y + LANE_H / 2.0);
+        app.world_mut().get_mut::<Transform>(e).unwrap().translation.y = LANE_Y - LANE_H / 2.0 - 20.0;
+        app.update();
+        assert_eq!(app.world().resource::<Sides>().get(Side::Bot).diamonds, 1);
+
+        // a kdyz ho hrac na dalsim pruchodu zabije, diamant taky nedostane (gold za zabiti ano)
+        app.world_mut().get_mut::<Health>(e).unwrap().0 = 0.0;
+        app.update();
+        let sides = app.world().resource::<Sides>();
+        assert_eq!((sides.get(Side::Player).diamonds, sides.get(Side::Bot).diamonds), (0, 1));
+        assert!(app.world().get_entity(e).is_err());
     }
 
     #[test]

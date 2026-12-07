@@ -144,6 +144,8 @@ pub struct Bullet {
 // odesilani jednotek (panel S) + income
 #[derive(Component)] pub struct SendPanelItem(pub u8);
 #[derive(Component)] pub struct SentUnit;
+// creep uz jednou prosel (vzal zivoty) a jde lajnou znovu se zbylym HP; boss za nej uz neda diamant
+#[derive(Component)] pub struct Leaked;
 #[derive(Component)] pub struct IncomeText;
 #[derive(Component)] pub struct BuildTowerPanel;
 #[derive(Component)] pub struct BuildTowerButton(pub u8);

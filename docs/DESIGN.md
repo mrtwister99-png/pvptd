@@ -30,6 +30,7 @@ Zápas trvá **20–30 min**: vyhrává, kdo dostane soupeře na 0 životů, neb
 - Vlna končí, když z obou lajn zmizí její creepové, nejpozději po 60 s (vlna 30 čeká, až dojdou všichni).
 - **Životy**: start 15 : 15, celkem 30, max 30. Průchod: malý creep −1 / +1 soupeři, velký (elite) −2 / +2, **boss −3 / +3**.
 - **Od vlny 26** projitý creep bere aspoň 2 životy, ale soupeři přidá o 1 méně (bere 2 → dá 1, boss bere 3 → dá 2).
+- **Projitý creep nezmizí**: vezme životy a jde lajnou znovu odshora se zbylým HP. Při dalším průchodu bere životy znovu, dokud ho někdo nezabije (platí i pro poslané jednotky). Kolo proto čeká i na vracející se creepy (nejdéle 60 s, pak běží dál do dalšího kola).
 - Vyhrává, kdo dostane soupeře na 0.
 - **Po vlně 30**: víc životů vyhrává. Při shodě rozhoduje víc způsobených leaků, pak rychlejší zabití posledního bosse.
   Když je i to stejné, jede **sudden death**: vlny pokračují s +30 % HP za vlnu a **první průchod = konec**.
@@ -45,7 +46,7 @@ Zápas trvá **20–30 min**: vyhrává, kdo dostane soupeře na 0 životů, neb
 
 ### C. Diamanty (GDD 4.2, upřesněno 2026-11-28)
 
-- Diamant dává **zabitý boss**. Když bosse propustíš, diamant dostane **soupeř**.
+- Diamant dává **zabitý boss**. Když bosse propustíš, diamant dostane **soupeř**. Boss pak jde znovu, ale za jeho zabití ani za další průchod už diamant nikdo nedostane (gold za zabití ano).
 - **Special budovy se nestaví na mapu.** Za každý diamant (boss) hráč koupí Special budovu z balíčku (R1), nebo ji vylepší o rank (R2, R3). **Stojí jen 1 diamant, žádný gold.** Postavené budovy jsou vidět jako symboly **pod cílovou čarou** lajny (u hráče i u bota); klepnutí na vlastní symbol = koupit / vylepšit. Kamera jde pod cíl sjet o 180 px. Hra po zisku diamantu napíše, kde ho utratit. Bot každý diamant hned utratí (nejdřív postaví obě, pak vylepšuje tu s nižším rankem).
 - Bossové jsou ve vlnách 5, 10, 15, 20, 25 a 30, tedy 6 diamantů = přesně obě Special budovy na R3. Na vlně 5 si hráč jednu postaví, na vlně 10 buď postaví druhou, nebo vylepší první. Kdo už diamanty nepotřebuje, dostane za bosse místo diamantu **400 g**.
 
