@@ -46,15 +46,15 @@ Zápas trvá **20–30 min**: vyhrává, kdo dostane soupeře na 0 životů, neb
 ### C. Diamanty (GDD 4.2, upřesněno 2026-11-28)
 
 - Diamant dává **zabitý boss**. Když bosse propustíš, diamant dostane **soupeř**.
-- **Postavit Special věž stojí gold + 1 diamant.** **Upgrade Special na R2 stojí gold + 1 diamant, na R3 další gold + 1 diamant.**
-- Na obě Special věže až na R3 je potřeba 6 diamantů. Kdo už diamanty nepotřebuje, dostane za bosse místo diamantu **400 g**.
+- **Special budovy se nestaví na mapu.** Za každý diamant (boss) hráč koupí Special budovu z balíčku (R1), nebo ji vylepší o rank (R2, R3). **Stojí jen 1 diamant, žádný gold.** Postavené budovy jsou vidět jako symboly **pod cílovou čarou** lajny (u hráče i u bota); klepnutí na vlastní symbol = koupit / vylepšit. Kamera jde pod cíl sjet o 180 px. Hra po zisku diamantu napíše, kde ho utratit. Bot každý diamant hned utratí (nejdřív postaví obě, pak vylepšuje tu s nižším rankem).
+- Bossové jsou ve vlnách 5, 10, 15, 20, 25 a 30, tedy 6 diamantů = přesně obě Special budovy na R3. Na vlně 5 si hráč jednu postaví, na vlně 10 buď postaví druhou, nebo vylepší první. Kdo už diamanty nepotřebuje, dostane za bosse místo diamantu **400 g**.
 
 ### D. Balíček a věže (návrh „Toner Defence“, verze 1, přijato 2026-12-06)
 
 - Do zápasu **vždy přesně 4 Basic a 2 Special** (obrazovka BALÍČEK jinak nepustí, žádná věž dvakrát). Basic typy jdou brát **z libovolných frakcí**. Bot losuje podle stejného pravidla.
-- Kopií vybraných Basic věží jde postavit kolik chceš (za gold). **Special budova jen 1 kopie od každé.**
+- Kopií vybraných Basic věží jde postavit kolik chceš (za gold). Každá Special budova je jen jedna (symbol pod cílem).
 - **5 frakcí po 6 Basic věžích**: v každé 3 útočné (základ, boss, skupina) + slow + DoT + power-up. Každá frakce má vlastní čistý build na 30 vln.
-- **Věže se nespojují.** Rank se kupuje **upgradem za gold**; upgrade nemění bludiště. Basic má **7 ranků**, Special **3**.
+- **Věže se nespojují.** Rank Basic věže se kupuje **upgradem za gold**; upgrade nemění bludiště. Basic má **7 ranků**, Special **3** (za diamant).
 - Basic: cena kroku na další rank = 1,0 / 1,5 / 2,0 / 2,5 / 3,0 / 4,0 × cena R1 (celkem do R7 **15×**). Násobky vůči R1 (nikdy z předchozího zaokrouhleného ranku):
 
 | Rank | DPS × | Útoky/s × | Dosah × |
@@ -72,7 +72,7 @@ Zápas trvá **20–30 min**: vyhrává, kdo dostane soupeře na 0 životů, neb
 - **DoT**: na jednom creepovi jeden; silnější hodnota vyhraje, trvání se obnoví, obnovení neresetuje čas do dalšího tiku.
 - **Power-upy**: dávají bonus nejbližším jiným útočným věžím v dosahu (ne power-upům ani Special). Stejný druh se na jedné věži nesčítá (bere se nejsilnější), různé druhy se sečtou, ale nejvýš **+30 %** na stat.
 - **Frakční bonus** (+ damage věží té frakce, i DoT) podle počtu **různých typů** jedné frakce v balíčku: 2 = +2 %, 3 = +3 %, 4 = +5 %. Počítá se balíček, ne postavené věže. Special frakci nemají.
-- **Special budovy** nestřílí a dávají **globální** bonus všem vlastním věžím (nebo ekonomice / sendům). R1 / R2 / R3 = **+4 / +7 / +10 %**. Cena kroku R1→R2 = 1,0 ×, R2→R3 = 1,25 × cena R1 (celkem 3,25 ×). Stavba i každý upgrade stojí navíc diamant (viz C).
+- **Special budovy** nestřílí a dávají **globální** bonus všem vlastním věžím (nebo ekonomice / sendům). R1 / R2 / R3 = **+4 / +7 / +10 %**. Stavba i každý rank stojí 1 diamant, gold ne (viz C).
 - Návrh počítá s větší mapou (dosahy 3–4 políčka); na lajně 7 × 16 se dosahy násobí **0,85** (`TOWER_RANGE_SCALE`, přepíše `MAP_RANGE_SCALE`).
 - Bonusy se násobí: aura bosse × frakční bonus × Special × power-up.
 - **Max 75 věží** na hráče. Během vlny nejde stavět na políčko, kde stojí creep.
@@ -193,11 +193,11 @@ Staty R1: cena (g) / damage / útoky za s / dosah (políčka návrhu, ve hře ×
 | 28 | Cooling Fan | Hardware / slow | 70 / 4 / 1,00 / 3,0 | slow 15 % na 1,5 s cíl + až 3 creepy do 1,0 pol. |
 | 29 | Overheated CPU | Hardware / DoT | 75 / 5 / 0,90 / 3,0 | DoT 5/s na 3 s, polovina na 1 souseda do 0,8 pol. |
 | 30 | Power Supply | Hardware / power-up | 85 / 5 / 1,00 / 2,8 | nejbližší útočná věž v dosahu +16 % damage |
-| 31 | Accounting Daemon | Special | 140 | +4 / 7 / 10 % goldu z každého income ticku (zlomky se schovají na další tick) |
-| 32 | Toner Booster | Special | 190 | +4 / 7 / 10 % damage všech vlastních věží (i DoT) |
-| 33 | Network Repeater | Special | 150 | +4 / 7 / 10 % dosahu všech vlastních věží |
-| 34 | Clock Generator | Special | 190 | +4 / 7 / 10 % útoků/s všech vlastních věží |
-| 35 | Express Router | Special | 155 | poslané jednotky o 4 / 7 / 10 % rychlejší (zamkne se při odeslání) |
+| 31 | Accounting Daemon | Special | 1 diamant | +4 / 7 / 10 % goldu z každého income ticku (zlomky se schovají na další tick) |
+| 32 | Toner Booster | Special | 1 diamant | +4 / 7 / 10 % damage všech vlastních věží (i DoT) |
+| 33 | Network Repeater | Special | 1 diamant | +4 / 7 / 10 % dosahu všech vlastních věží |
+| 34 | Clock Generator | Special | 1 diamant | +4 / 7 / 10 % útoků/s všech vlastních věží |
+| 35 | Express Router | Special | 1 diamant | poslané jednotky o 4 / 7 / 10 % rychlejší (zamkne se při odeslání) |
 
 Zjednodušení proti návrhu: Defragmenter a Keyboard mají kruhový splash místo vlny / kuželu, Firewall zpomalí creepy kolem zásahu jednou (ne trvalé pole), Cooling Fan kruh místo kuželu, Hype Chat dává bonus trvale (návrh: 3 s po každém 4. útoku), Worm nepřenáší DoT po smrti cíle, Backdoor nehlídá jednu značku na věž. Bossům se slow nezeslabuje, jen jim dobíhá 2× rychleji.
 
@@ -234,7 +234,7 @@ Domluvené odchylky (2026-11-28):
 | Mapa | hadovka 16 × 12 | bludiště 7 × 16 (2026-12-05 zúženo ze 9 × 16 o 2 sloupce, dřív 7 × 14), dosahy přímo v políčkách | domluveno |
 | HP creepů | tabulka GDD 10 | tabulka × 0,2 (vlny, bossové i poslané jednotky) | na krátké lajně jsou creepové pod palbou mnohem kratší dobu; simulace: s plným HP i s 0,5 boti propouštěli skoro celé vlny od 1. vlny, 0,15–0,25 dává rozumný začátek a těžký konec |
 | Poslané jednotky | vyběhnou v příští vlně | vyběhnou hned do běžící vlny | domluveno |
-| Diamanty | 1. a 2. diamant odemyká Special, upgrade diamant nestojí | stavba i každý upgrade Special = 1 diamant, nepotřebný diamant = 400 g | domluveno |
+| Diamanty | 1. a 2. diamant odemyká Special, upgrade diamant nestojí | Special se kupuje jen za diamant (stavba i každý rank), symbol pod cílem, nepotřebný diamant = 400 g | domluveno |
 | Technika | Rust core + server + Godot | celé v Bevy, data GDD odděleně ve `wave_def.rs` | domluveno |
 | Odměna za vlnu | vzorec 25 + 3 × vlna i tabulka | tabulka | rozpor v GDD |
 | Start gold | neuvádí | 250 g | v GDD chybí |

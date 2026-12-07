@@ -102,8 +102,7 @@ pub fn effect_mul(rank: u32) -> f32 { 1.0 + 0.25 * (rank.clamp(1, 7) - 1) as f32
 
 // === SPECIAL BUDOVY (globalni, nestrili, max 1 kopie od kazde) ===
 pub const SPECIAL_BONUS: [f32; 3] = [0.04, 0.07, 0.10];
-// cena kroku R1->R2 a R2->R3 jako nasobek ceny R1 (celkem 3,25x cena R1)
-pub const SPECIAL_STEP_COST: [f32; 2] = [1.0, 1.25];
+// Special se nekupuje za gold: stavba i kazdy rank stoji 1 diamant (special_slots.rs)
 pub fn special_bonus(rank: u32) -> f32 {
     if rank == 0 { 0.0 } else { SPECIAL_BONUS[(rank.min(3) - 1) as usize] }
 }
@@ -278,11 +277,11 @@ fn base_tower_def(kind: u8) -> TowerDef {
         POWER_SUPPLY => support(make("Power Supply", 85, 5.0, 1.00, 2.8, C::srgb(0.95, 0.8, 0.2)), Dmg, 0.16, 1),
 
         // === SPECIAL: globalni budovy, nestrili ===
-        ACCOUNTING_DAEMON => make("Accounting Daemon", 140, 0.0, 1.0, 0.0, C::srgb(0.95, 0.85, 0.3)),
-        TONER_BOOSTER => make("Toner Booster", 190, 0.0, 1.0, 0.0, C::srgb(0.9, 0.3, 0.3)),
-        NETWORK_REPEATER => make("Network Repeater", 150, 0.0, 1.0, 0.0, C::srgb(0.3, 0.8, 0.95)),
-        CLOCK_GENERATOR => make("Clock Generator", 190, 0.0, 1.0, 0.0, C::srgb(0.6, 0.4, 0.95)),
-        EXPRESS_ROUTER => make("Express Router", 155, 0.0, 1.0, 0.0, C::srgb(0.3, 0.9, 0.4)),
+        ACCOUNTING_DAEMON => make("Accounting Daemon", 0, 0.0, 1.0, 0.0, C::srgb(0.95, 0.85, 0.3)),
+        TONER_BOOSTER => make("Toner Booster", 0, 0.0, 1.0, 0.0, C::srgb(0.9, 0.3, 0.3)),
+        NETWORK_REPEATER => make("Network Repeater", 0, 0.0, 1.0, 0.0, C::srgb(0.3, 0.8, 0.95)),
+        CLOCK_GENERATOR => make("Clock Generator", 0, 0.0, 1.0, 0.0, C::srgb(0.6, 0.4, 0.95)),
+        EXPRESS_ROUTER => make("Express Router", 0, 0.0, 1.0, 0.0, C::srgb(0.3, 0.9, 0.4)),
         _ => make("Unknown", 999, 1.0, 1.0, 2.0, C::srgb(0.5, 0.5, 0.5)),
     };
     if let Some(f) = faction_of(kind) { d.color = faction_shade(f, ((kind - 1) % TOWERS_PER_FACTION) as usize); }
@@ -353,6 +352,6 @@ mod tests {
         assert_eq!(special_bonus(0), 0.0);
         assert_eq!(special_bonus(1), 0.04);
         assert_eq!(special_bonus(3), 0.10);
-        assert_eq!(get_tower_def(TONER_BOOSTER, 1).gold, 190);
+        assert_eq!(get_tower_def(TONER_BOOSTER, 1).gold, 0); // jen za diamant
     }
 }

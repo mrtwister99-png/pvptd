@@ -9,6 +9,7 @@ mod systems;
 mod menu;
 mod deck;
 mod special;
+mod special_slots;
 mod fx;
 use constants::{COLS, ROWS, CELL, LANE_W, LANE_H, LANE_Y, FINISH_EXTRA_ROWS, SAFE_TOP, SAFE_BOTTOM, CAM_BASE_Y};
 use resources::*;
@@ -67,7 +68,7 @@ pub fn main() {
         .insert_resource(BoltPool::default())
         .insert_resource(HealRingPool::default())
         .insert_resource(SafeInsets::default())
-        .add_systems(OnEnter(AppState::Playing), (setup, adopt_ui_system).chain())
+        .add_systems(OnEnter(AppState::Playing), (setup, adopt_ui_system, special_slots::spawn_special_slots).chain())
         .add_systems(OnEnter(AppState::Playing), fx::setup_fx)
         .add_systems(OnExit(AppState::Playing), cleanup_game)
         .add_systems(OnEnter(AppState::Playing), (setup_damage_pool, setup_bullet_pool, setup_creep_assets, setup_particle_pool, setup_bolt_pool, setup_heal_ring_pool))
@@ -91,6 +92,8 @@ pub fn main() {
             bolt_update_system,
             send_panel_scroll_system,
             ignite_visual_system,
+            special_slots::special_slot_input_system.after(pointer_system),
+            special_slots::special_slot_display_system,
         ).run_if(in_state(AppState::Playing)))
         .add_systems(Update, (freeze_system, build_choice_input_system, build_choice_display_system).run_if(in_state(AppState::Playing)))
         .add_systems(Update, (
@@ -176,7 +179,8 @@ fn cleanup_game(
 }
 
 // test na PC: SCREENSHOT_AT="20,40" + SCREENSHOT_DIR=slozka ulozi screenshoty v danych sekundach zapasu
-// (SCREENSHOT_VIEW=bot = kamera na lajne bota; 0,5 s pred snimkem se vybere vlastni vez, at je videt kruh dosahu)
+// (SCREENSHOT_VIEW=bot = kamera na lajne bota; SCREENSHOT_CAM_Y=-90 = kamera posunuta dolu, napr. na Special budovy pod cilem;
+//  0,5 s pred snimkem se vybere vlastni vez, at je videt kruh dosahu)
 fn dev_screenshot_system(
     mut commands: Commands,
     time: Res<Time>,
@@ -194,6 +198,9 @@ fn dev_screenshot_system(
     if std::env::var("SCREENSHOT_VIEW").map_or(false, |v| v == "bot") && view.0 != Side::Bot {
         view.0 = Side::Bot;
         if let Ok(mut tf) = cam.get_single_mut() { tf.translation.x = Side::Bot.lane_x(); }
+    }
+    if let Some(y) = std::env::var("SCREENSHOT_CAM_Y").ok().and_then(|v| v.parse::<f32>().ok()) {
+        if let Ok(mut tf) = cam.get_single_mut() { tf.translation.y = y; }
     }
     let Some(&next) = times.get(*done) else { return; };
     if t >= next - 0.5 {
@@ -678,10 +685,9 @@ fn setup(
         p.spawn((Text::new(""), TextFont { font_size: 11.0, ..default() }, TextColor(Color::WHITE), TowerInfoText));
     });
 
-    // nabidka vezi k postaveni: jen veze z balicku hrace - nahore 4 Basic, pod nimi 2 Special.
-    // V TEST rezimu je v balicku vsech 35 vezi, radky se zalamuji po 9.
+    // nabidka vezi k postaveni: jen Basic veze z balicku hrace (Special budovy se kupuji za diamant
+    // klepnutim na jejich symbol pod cilem, viz special_slots.rs). V TEST rezimu 30 Basic, radky po 9.
     let basic_kinds: Vec<u8> = player_deck.iter().copied().filter(|k| !constants::is_special_tower(*k)).collect();
-    let special_kinds: Vec<u8> = player_deck.iter().copied().filter(|k| constants::is_special_tower(*k)).collect();
     let per_row = if test { 9 } else { 5 };
     let panel_w = per_row as f32 * 44.0 + (per_row as f32 - 1.0) * 6.0 + 12.0;
     commands.spawn((
@@ -701,7 +707,7 @@ fn setup(
         GlobalZIndex(20),
         BuildTowerPanel,
     )).with_children(|panel| {
-        for kinds in [&basic_kinds, &special_kinds] {
+        for kinds in [&basic_kinds] {
             if kinds.is_empty() { continue; }
             panel.spawn(Node {
                 width: Val::Percent(100.0),

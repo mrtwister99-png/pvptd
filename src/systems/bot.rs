@@ -40,10 +40,7 @@ fn next_affordable_tower(st: &SideState) -> Option<u8> {
     let start = st.builds as usize % len;
     (0..len)
         .map(|offset| st.deck[(start + offset) % len])
-        .find(|&kind| {
-            st.gold >= tower_build_cost(kind)
-                && st.diamonds >= crate::systems::tower_build::tower_diamond_cost(kind)
-        })
+        .find(|&kind| !crate::constants::is_special_tower(kind) && st.gold >= tower_build_cost(kind))
 }
 
 pub fn bot_system(
@@ -71,6 +68,7 @@ pub fn bot_system(
     // za koho bot hraje: vzdy za Side::Bot; s AUTOPLAY_BOTH=1 i za hrace (test bot proti botovi)
     let ai_sides: &[Side] = if std::env::var("AUTOPLAY_BOTH").is_ok() { &[Side::Bot, Side::Player] } else { &[Side::Bot] };
     for &me in ai_sides {
+        crate::special_slots::spend_diamonds_ai(&mut sides, me); // diamant hned na Special budovu
         let mine: Vec<TowerRef> = towers.iter().filter(|(_, t)| t.side == me).map(|(e, t)| TowerRef::of(e, t)).collect();
         // kolik vezi chce bot mit: na zacatku 4, kazde kolo o 2 vic (max cele bludiste)
         let want = (4 + 2 * wave.0 as usize).min(40);
@@ -86,7 +84,7 @@ pub fn bot_system(
         if mine.len() >= 6 && (enough || rand::thread_rng().gen_bool(0.4)) {
             let st = sides.get(me);
             let pick = mine.iter()
-                .filter(|t| tower_upgrade_cost(t.kind, t.rank).map_or(false, |c| c <= st.gold) && st.diamonds >= crate::systems::tower_build::tower_diamond_cost(t.kind))
+                .filter(|t| tower_upgrade_cost(t.kind, t.rank).map_or(false, |c| c <= st.gold))
                 .min_by_key(|t| (t.rank, std::cmp::Reverse(t.row)))
                 .copied();
             if let Some(t) = pick {

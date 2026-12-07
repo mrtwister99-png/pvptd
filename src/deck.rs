@@ -61,7 +61,8 @@ pub fn deck_is_complete(deck: &[u8]) -> bool {
 fn deck_info(kind: u8) -> String {
     let def = get_tower_def(kind, 1);
     let faction = crate::tower_def::faction_of(kind).map_or("SPECIAL", |f| crate::tower_def::FACTIONS[f]);
-    let mut s = format!("{} ({} / {}, {}G)\n{}", def.name.to_uppercase(), faction, crate::special::role(kind), def.gold, crate::special::describe(kind, 1));
+    let price = if crate::constants::is_special_tower(kind) { "1 diamant za stavbu i kazdy rank".to_string() } else { format!("{}G", def.gold) };
+    let mut s = format!("{} ({} / {}, {})\n{}", def.name.to_uppercase(), faction, crate::special::role(kind), price, crate::special::describe(kind, 1));
     let max_rank = crate::constants::tower_rank_cap(kind);
     for rank in [1u32, max_rank] {
         let d = get_tower_def(kind, rank);

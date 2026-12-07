@@ -12,15 +12,12 @@ pub fn tower_build_cost(kind: u8) -> i32 {
 }
 
 pub fn tower_upgrade_cost(kind: u8, level: u32) -> Option<i32> {
-    if level >= crate::constants::tower_rank_cap(kind) {
+    // Special budovy se kupuji a vylepsuji jen za diamant (special_slots.rs)
+    if level >= crate::constants::tower_rank_cap(kind) || crate::constants::is_special_tower(kind) {
         return None;
     }
-    // cena kroku = nasobek ceny R1 (Basic do R7 celkem 15x, Special do R3 celkem 3,25x); pulky se zaokrouhli nahoru
-    let multiplier = if crate::constants::is_special_tower(kind) {
-        crate::tower_def::SPECIAL_STEP_COST[(level - 1) as usize]
-    } else {
-        crate::tower_def::RANK_STEP_COST[(level - 1) as usize]
-    };
+    // cena kroku = nasobek ceny R1 (do R7 celkem 15x); pulky se zaokrouhli nahoru
+    let multiplier = crate::tower_def::RANK_STEP_COST[(level - 1) as usize];
     Some((tower_build_cost(kind) as f32 * multiplier).round().max(1.0) as i32)
 }
 
@@ -79,38 +76,6 @@ mod tests {
         assert_eq!((t.level, t.invested), (2, 100));
     }
 
-    // postavi Toner Booster (Special) a zkusi ho vylepsit
-    fn attempt_special_upgrade(mut commands: Commands, asset_server: Res<AssetServer>, mut sides: ResMut<Sides>, mut attempt: ResMut<UpgradeAttempt>, mut step: Local<u32>, towers: Query<(Entity, &Tower)>) {
-        *step += 1;
-        if *step == 1 {
-            assert!(try_build_kind(Side::Player, 0, 0, crate::special::TONER_BOOSTER, &mut commands, &mut sides, &asset_server, None));
-            return;
-        }
-        if let Some((e, t)) = towers.iter().next() {
-            attempt.0.push(try_upgrade(&mut commands, &asset_server, &mut sides, Side::Player, TowerRef::of(e, t)));
-        }
-    }
-
-    #[test]
-    fn special_upgrade_costs_a_diamond_on_top_of_gold() {
-        let mut sides = Sides::default();
-        let player = sides.get_mut(Side::Player);
-        player.gold = 5000;
-        player.deck = vec![crate::special::TONER_BOOSTER];
-        player.diamonds = 1; // jen na stavbu
-        let mut app = App::new();
-        app.add_plugins(MinimalPlugins).add_plugins(AssetPlugin::default())
-            .insert_resource(sides).insert_resource(UpgradeAttempt::default())
-            .add_systems(Update, attempt_special_upgrade);
-        for _ in 0..2 { app.update(); }
-        assert_eq!(app.world().resource::<UpgradeAttempt>().0, vec![false]); // bez diamantu upgrade nejde
-        app.world_mut().resource_mut::<Sides>().get_mut(Side::Player).diamonds = 1;
-        app.update();
-        assert_eq!(app.world().resource::<UpgradeAttempt>().0, vec![false, true]);
-        let st = app.world().resource::<Sides>().get(Side::Player);
-        assert_eq!((st.diamonds, st.gold), (0, 5000 - 190 - 190));
-    }
-
     #[test]
     fn building_choice_must_be_in_the_selected_deck() {
         assert_eq!(selected_build_kind(&[1, 4, 7], Some(4)), Some(4));
@@ -130,42 +95,6 @@ mod tests {
     }
 
     #[test]
-    fn special_upgrades_cost_one_and_one_and_a_quarter_of_the_price_and_stop_at_rank_three() {
-        use crate::special::TONER_BOOSTER;
-        assert_eq!(tower_build_cost(TONER_BOOSTER), 190);
-        assert_eq!(tower_upgrade_cost(TONER_BOOSTER, 1), Some(190));
-        assert_eq!(tower_upgrade_cost(TONER_BOOSTER, 2), Some(238));
-        assert_eq!(tower_upgrade_cost(TONER_BOOSTER, 3), None);
-    }
-
-    #[test]
-    fn special_build_requires_and_spends_one_diamond_only_after_a_successful_build() {
-        let mut sides = Sides::default();
-        let player = sides.get_mut(Side::Player);
-        player.gold = 500;
-        player.deck = vec![crate::special::TONER_BOOSTER];
-
-        let mut app = App::new();
-        app.add_plugins(MinimalPlugins)
-            .add_plugins(AssetPlugin::default())
-            .insert_resource(sides)
-            .insert_resource(BuildAttempt::default())
-            .add_systems(Update, attempt_special_build);
-
-        app.update();
-        assert_eq!(app.world().resource::<BuildAttempt>().0, Some(false));
-        assert_eq!(app.world().resource::<Sides>().get(Side::Player).gold, 500);
-        assert_eq!(app.world().resource::<Sides>().get(Side::Player).diamonds, 0);
-
-        app.world_mut().resource_mut::<Sides>().get_mut(Side::Player).diamonds = 1;
-        app.update();
-        assert_eq!(app.world().resource::<BuildAttempt>().0, Some(true));
-        assert_eq!(app.world().resource::<Sides>().get(Side::Player).gold, 310);
-        assert_eq!(app.world().resource::<Sides>().get(Side::Player).diamonds, 0);
-        assert!(app.world().resource::<Sides>().get(Side::Player).grid.blocked[0][0]);
-    }
-
-    #[test]
     fn basic_and_special_towers_have_their_gdd_rank_caps() {
         assert_eq!(crate::constants::tower_rank_cap(1), 7);
         assert_eq!(crate::constants::tower_rank_cap(crate::special::TONER_BOOSTER), 3);
@@ -179,7 +108,7 @@ mod tests {
     }
 
     #[test]
-    fn only_one_copy_of_each_special_can_be_built() {
+    fn special_buildings_cannot_be_placed_on_the_map() {
         let mut sides = Sides::default();
         let player = sides.get_mut(Side::Player);
         player.gold = 5000;
@@ -190,11 +119,10 @@ mod tests {
             .insert_resource(sides).insert_resource(BuildAttempt::default())
             .add_systems(Update, attempt_special_build);
         app.update();
-        assert_eq!(app.world().resource::<BuildAttempt>().0, Some(true));
-        // druha kopie na jinem policku uz nejde
-        app.world_mut().resource_mut::<Sides>().get_mut(Side::Player).grid.blocked[0][0] = false;
-        app.update();
         assert_eq!(app.world().resource::<BuildAttempt>().0, Some(false));
+        let st = app.world().resource::<Sides>().get(Side::Player);
+        assert_eq!((st.gold, st.diamonds, st.special_ranks[1], st.grid.blocked[0][0]), (5000, 5, 0, false));
+        assert_eq!(tower_upgrade_cost(crate::special::TONER_BOOSTER, 1), None, "Special se vylepsuje za diamant, ne za gold");
     }
 }
 
@@ -223,11 +151,6 @@ pub fn spawn_tower(commands: &mut Commands, asset_server: &AssetServer, side: Si
 // GDD 3: max 75 vezi na hrace (kazda vez zabira jedno policko bludiste)
 pub const MAX_TOWERS: usize = 75;
 
-// diamanty za stavbu / upgrade: Special vez stoji pri stavbe i pri kazdem upgradu 1 diamant (Basic nic)
-pub fn tower_diamond_cost(kind: u8) -> i32 {
-    if crate::constants::is_special_tower(kind) { crate::wave_def::SPECIAL_DIAMOND_COST } else { 0 }
-}
-
 // stojí na policku creep? (GDD 3: behem vlny se nesmi stavet primo pod creepy)
 pub fn creep_on_cell(creeps: Option<&CreepGrid>, side: Side, row: usize, col: usize) -> bool {
     let Some(grid) = creeps else { return false; };
@@ -238,21 +161,17 @@ pub fn creep_on_cell(creeps: Option<&CreepGrid>, side: Side, row: usize, col: us
 
 pub fn try_build_kind(side: Side, row: usize, col: usize, kind: u8, commands: &mut Commands, sides: &mut Sides, asset_server: &AssetServer, creeps: Option<&CreepGrid>) -> bool {
     let st = sides.get_mut(side);
+    // Special budovy se na mapu nestavi (kupuji se za diamant, special_slots.rs)
+    if crate::constants::is_special_tower(kind) { return false; }
     if row >= ROWS || col >= COLS || st.grid.blocked[row][col] || !st.deck.contains(&kind) { return false; }
     let towers = st.grid.blocked.iter().flatten().filter(|b| **b).count();
     if towers >= MAX_TOWERS || creep_on_cell(creeps, side, row, col) { return false; }
-    // Special budova: na mape nejvys 1 kopie od kazde
-    let special = crate::special::special_index(kind);
-    if special.map_or(false, |i| st.special_ranks[i] > 0) { return false; }
     let cost = tower_build_cost(kind);
-    let diamond_cost = tower_diamond_cost(kind);
-    if st.gold < cost || st.diamonds < diamond_cost { return false; }
+    if st.gold < cost { return false; }
     st.gold -= cost;
-    st.diamonds -= diamond_cost;
     st.builds += 1;
     st.grid.blocked[row][col] = true;
     st.path.dist = compute_path(&st.grid.blocked);
-    if let Some(i) = special { st.special_ranks[i] = 1; } // hned, aby druha stavba ve stejnem snimku neprosla
     spawn_tower(commands, asset_server, side, kind, 1, row, col, cost);
     println!("{:?} postavil {} R1 na [{},{}] za {}G", side, kind, col, row, cost);
     true
@@ -265,16 +184,13 @@ impl TowerRef {
     pub fn of(e: Entity, t: &Tower) -> Self { Self { e, kind: t.kind, rank: t.level, row: t.row, col: t.col, invested: t.invested } }
 }
 
-// vylepseni za gold (GDD: veze se nespojuji, rank 1-7 / Special 1-3 se kupuje): vez se nahradi stejnou vezi o rank vys
+// vylepseni za gold (GDD: veze se nespojuji, rank 1-7 se kupuje): vez se nahradi stejnou vezi o rank vys
 // na stejnem policku, bludiste se nemeni. Kdyz chybi gold nebo je vez na max ranku, nic se nestane.
 pub fn try_upgrade(commands: &mut Commands, asset_server: &AssetServer, sides: &mut Sides, side: Side, t: TowerRef) -> bool {
     let Some(cost) = tower_upgrade_cost(t.kind, t.rank) else { return false; };
-    let diamonds = tower_diamond_cost(t.kind);
     let st = sides.get_mut(side);
-    if st.gold < cost || st.diamonds < diamonds { return false; }
+    if st.gold < cost { return false; }
     st.gold -= cost;
-    st.diamonds -= diamonds;
-    if let Some(i) = crate::special::special_index(t.kind) { st.special_ranks[i] = t.rank + 1; }
     commands.entity(t.e).despawn_recursive();
     spawn_tower(commands, asset_server, side, t.kind, t.rank + 1, t.row, t.col, t.invested + cost);
     println!("{:?} vylepsil {} na R{} za {}G", side, t.kind, t.rank + 1, cost);
@@ -380,11 +296,9 @@ pub fn build_choice_input_system(
         if *interaction != Interaction::Pressed { continue; }
         let st = sides.get(Side::Player);
         let kind = choice.0;
-        // zamcene veze: neni v balicku, nebo specialni bez diamantu - hrac vidi proc
+        // zamcene veze: neni v balicku, nebo na ni chybi gold - hrac vidi proc
         let reason = if !st.deck.contains(&kind) {
             Some("Tato vez neni v tvem balicku".to_string())
-        } else if st.diamonds < tower_diamond_cost(kind) {
-            Some(format!("{} potrebuje diamant (mas {})", get_tower_def(kind, 1).name, st.diamonds))
         } else if st.gold < tower_build_cost(kind) {
             Some(format!("{} stoji {}G (mas {}G)", get_tower_def(kind, 1).name, tower_build_cost(kind), st.gold))
         } else {
@@ -422,7 +336,7 @@ pub fn build_choice_display_system(
     let st = sides.get(Side::Player);
     for (choice, mut color) in &mut choices {
         let in_deck = st.deck.contains(&choice.0);
-        let affordable = st.gold >= tower_build_cost(choice.0) && st.diamonds >= tower_diamond_cost(choice.0);
+        let affordable = st.gold >= tower_build_cost(choice.0);
         color.0 = if held.0 == Some(choice.0) {
             Color::srgb(0.55, 0.43, 0.12)
         } else if !in_deck {
@@ -594,22 +508,21 @@ pub fn panels_display_system(
         None => {
             let kind = selected_build_kind(&st.deck, held.0);
             let cost = kind.map(tower_build_cost);
-            let diamonds = kind.map_or(0, tower_diamond_cost);
             let up = match (kind, cost) {
-                (Some(kind), Some(cost)) => format!("POSTAVIT\n{}\n{}G{}", crate::constants::tower_tag(kind), cost, if diamonds > 0 { " +1D" } else { "" }),
+                (Some(kind), Some(cost)) => format!("POSTAVIT\n{}\n{}G", crate::constants::tower_tag(kind), cost),
                 _ => "VYBER VEZ".to_string(),
             };
             for mut t in q_up_label.iter_mut() { if t.0 != up { t.0 = up.clone(); } }
-            let col = if cost.map_or(false, |cost| st.gold >= cost && st.diamonds >= diamonds) { Color::srgb(0.15, 0.6, 0.2) } else { Color::srgb(0.07, 0.15, 0.08) };
+            let col = if cost.map_or(false, |cost| st.gold >= cost) { Color::srgb(0.15, 0.6, 0.2) } else { Color::srgb(0.07, 0.15, 0.08) };
             for (mut bg, _) in q_up_btn.iter_mut() { if bg.0 != col { bg.0 = col; } }
         }
         Some((tower, selling)) => {
             let upgrade = tower_upgrade_cost(tower.kind, tower.level)
-                .map(|cost| format!("UPGRADE\nR{}\n{}G{}", tower.level + 1, cost, if tower_diamond_cost(tower.kind) > 0 { " +1D" } else { "" }))
+                .map(|cost| format!("UPGRADE\nR{}\n{}G", tower.level + 1, cost))
                 .unwrap_or_else(|| format!("MAX\nR{}", crate::constants::tower_rank_cap(tower.kind)));
             for mut t in q_up_label.iter_mut() { if t.0 != upgrade { t.0 = upgrade.clone(); } }
             let upgrade_cost = tower_upgrade_cost(tower.kind, tower.level);
-            let upgrade_color = if upgrade_cost.map_or(false, |cost| st.gold >= cost && st.diamonds >= tower_diamond_cost(tower.kind)) {
+            let upgrade_color = if upgrade_cost.map_or(false, |cost| st.gold >= cost) {
                 Color::srgb(0.15, 0.6, 0.2)
             } else {
                 Color::srgb(0.07, 0.15, 0.08)
@@ -708,7 +621,7 @@ pub fn send_panel_scroll_system(
 // PC test: Ctrl + kolecko = zoom, Shift + kolecko = posun nahoru/dolu
 const CAM_ZOOM_MIN: f32 = 0.5;    // scale kamery: mensi = vic priblizeno
 const CAM_ZOOM_MAX: f32 = 1.6;    // vetsi = oddaleno (vidi se i pas nad lajnou)
-const CAM_PAN_SLACK: f32 = 100.0; // o kolik se da vyjet za okraj lajny
+const CAM_PAN_SLACK: f32 = 180.0; // o kolik se da vyjet za okraj lajny (dole jsou pod cilem symboly Special budov)
 const CAM_DRAG_MIN: f32 = 8.0;    // vic pixelu pohybu prstu = posun kamery (mene = klepnuti)
 
 pub fn camera_gesture_system(

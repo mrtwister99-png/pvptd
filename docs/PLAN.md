@@ -95,7 +95,7 @@ Online soupeř pak bude jen jiná „strana“, kterou neřídí bot, ale síť.
 | `MAP_RANGE_SCALE=0.5` | přepíše výchozí násobek dosahu 0,85 – na ladění |
 | `CARGO_MANIFEST_DIR=<projekt>` | když se spouští přímo `target/debug/future_line_td.exe`, aby hra našla obrázky |
 | `HIDDEN_WINDOW=1` | okno se otevře mimo obrazovku (automatické testy) |
-| `SCREENSHOT_AT="15,20" SCREENSHOT_DIR=slozka` | screenshoty v daných sekundách zápasu (`SCREENSHOT_VIEW=bot` = kamera na lajně bota) |
+| `SCREENSHOT_AT="15,20" SCREENSHOT_DIR=slozka` | screenshoty v daných sekundách zápasu (`SCREENSHOT_VIEW=bot` = kamera na lajně bota, `SCREENSHOT_CAM_Y=-200` = kamera sjetá dolů na Special budovy pod cílem) |
 | `AUTOPLAY=test SHADER_DEMO=1` | v TESTu hned postaví všech 5 shaderových věží a pustí vlnu 3 (kontrola vzhledu a míření bez klikání) |
 
 Na začátku každého kola se do konzole píše řádek `EKONOMIKA kolo N …` (gold, income, hodnota věží a životy obou stran) a každý průnik jako `PROSLO na lajne …`.

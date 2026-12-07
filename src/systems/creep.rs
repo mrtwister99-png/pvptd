@@ -560,7 +560,6 @@ pub fn despawn_dead_and_count(
     asset_server: Res<AssetServer>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<ColorMaterial>>,
-    towers: Query<&Tower>,
     q_creeps: Query<(Entity, &Transform, &Health, &MaxHealth, &Creep, &Side, Has<SentUnit>, Option<&crate::components::DeathExplosion>, Has<CopyOnDeath>, Option<&Boss>), With<Creep>>,
     mode: Res<GameMode>,
 ) {
@@ -588,7 +587,7 @@ pub fn despawn_dead_and_count(
             let mul = if st.gold_boost_timer > 0.0 { 2 } else { 1 };
             st.gold += creep.kill_gold * mul;
             if boss.is_some() {
-                award_boss_diamond(&mut sides, &towers, side);
+                award_boss_diamond(&mut sides, side);
                 if wave.0 >= gdd::LAST_WAVE { stats.last_boss_kill[side.idx()] = Some(now); }
             }
         } else if tf.translation.y < LANE_Y - LANE_H / 2.0 - 10.0 {
@@ -613,7 +612,7 @@ pub fn despawn_dead_and_count(
             sides.get_mut(loser).lives -= lost;
             sides.get_mut(winner).lives = (sides.get(winner).lives + gained.min(lost)).min(TOTAL_LIVES);
             if let Some(b) = boss {
-                award_boss_diamond(&mut sides, &towers, winner); // propusteny boss: diamant dostane souper
+                award_boss_diamond(&mut sides, winner); // propusteny boss: diamant dostane souper
                 if b.kind == BossKind::DanovyUrad { let st = sides.get_mut(loser); st.gold = (st.gold - gdd::URAD_LEAK_GOLD).max(0); }
             }
             if sides.get(loser).lives == 0 && std::env::var("SIM_ENDLESS").is_err() { // SIM_ENDLESS=1: simulace bot vs bot nekonci
@@ -635,10 +634,10 @@ pub fn despawn_dead_and_count(
 }
 
 // boss (zabity nebo propusteny) da diamant; kdo uz ma diamanty na obe Special veze az na R3, dostane misto nej 400 goldu
-pub fn award_boss_diamond(sides: &mut Sides, towers: &Query<&Tower>, side: Side) {
+pub fn award_boss_diamond(sides: &mut Sides, side: Side) {
     let st = sides.get_mut(side);
-    let specials: Vec<u8> = st.deck.iter().copied().filter(|&k| crate::constants::is_special_tower(k)).collect();
-    let ranks: Vec<u32> = specials.iter().map(|&k| towers.iter().filter(|t| t.side == side && t.kind == k).map(|t| t.level).max().unwrap_or(0)).collect();
+    let ranks: Vec<u32> = crate::special_slots::deck_specials(&st.deck).iter()
+        .filter_map(|&k| crate::special::special_index(k)).map(|i| st.special_ranks[i]).collect();
     if st.diamonds < gdd::diamonds_needed(&ranks) {
         st.diamonds += 1;
         println!("{:?} ziskal diamant (ma {})", side, st.diamonds);
@@ -1131,20 +1130,15 @@ pub fn tower_aura_system(
     mut commands: Commands,
     time: Res<Time>,
     paused: Res<WavePaused>,
-    mut sides: ResMut<Sides>,
+    sides: Res<Sides>,
     mut stomps: Local<Vec<(Vec2, f32, f32, bool)>>, // (stred, radius, sekundy omraceni, jen 1 nahodna vez) pro tento snimek
     mut auras: Query<(&Transform, &mut TowerAura), Without<crate::components::Cursed>>,
     mut towers: Query<(Entity, &Transform, &Tower, Option<&mut TowerMods>)>,
 ) {
-    // ranky postavenych Special budov (globalni bonusy, limit 1 kopie)
-    let mut ranks = [[0u32; 5]; 2];
+    // ranky Special budov (globalni bonusy) jsou v SideState::special_ranks, kupuji se za diamant (special_slots.rs)
     let mut list: Vec<(Entity, Vec2, Side, u8, f32, u32)> = Vec::new();
     for (e, tf, t, _) in towers.iter() {
-        if let Some(i) = crate::special::special_index(t.kind) { ranks[t.side.idx()][i] = ranks[t.side.idx()][i].max(t.level); }
         list.push((e, tf.translation.truncate(), t.side, t.kind, t.range, t.level));
-    }
-    for side in Side::ALL {
-        if sides.get(side).special_ranks != ranks[side.idx()] { sides.get_mut(side).special_ranks = ranks[side.idx()]; }
     }
     if paused.0 { return; }
     let dt = time.delta_secs();

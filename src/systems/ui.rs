@@ -215,7 +215,7 @@ pub fn tower_info_system(
         let def = crate::tower_def::get_tower_def(kind, 1);
         let faction = crate::tower_def::faction_of(kind).map_or("SPECIAL", |f| crate::tower_def::FACTIONS[f]);
         let mut lines = vec![format!("{} - klikni na policko", def.name.to_uppercase()), format!("{} / {}", faction, crate::special::role(kind))];
-        lines.push(format!("Cena: {}G{}", def.gold, if crate::systems::tower_build::tower_diamond_cost(kind) > 0 { format!(" + {} diamant", crate::systems::tower_build::tower_diamond_cost(kind)) } else { String::new() }));
+        lines.push(if crate::constants::is_special_tower(kind) { "Cena: 1 diamant (klepni na symbol pod cilem)".to_string() } else { format!("Cena: {}G", def.gold) });
         if crate::special::shoots(kind) { lines.push(format!("Poskozeni: {:.0}   Utoku: {:.2}/s", def.dmg_min, 1.0 / def.interval.max(0.1))); }
         if def.range > 0.0 { lines.push(format!("Dosah: {:.1} pol.", def.range / crate::constants::CELL)); }
         let special = crate::special::describe(kind, 1);
