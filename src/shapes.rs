@@ -12,25 +12,31 @@ use crate::constants::CELL;
 use crate::tower_def::get_tower_def;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum TowerShape { Triangle, Rhombus, Star }
+pub enum TowerShape { Triangle, TriangleDown, Rhombus, Star }
 
 pub fn tower_shape(kind: u8) -> TowerShape {
     if crate::constants::is_special_tower(kind) { TowerShape::Star }
     else if crate::special::is_support(kind) { TowerShape::Triangle }
+    else if is_slow_slot(kind) { TowerShape::TriangleDown }
     else { TowerShape::Rhombus }
 }
 
 // skupinova vez (3. ve frakci: Copypasta, Recycle Bin, Defragmenter, DDoS Swarm, Keyboard) = dvojity obrys
+// slow vez = 4. ve frakci (Bait Post, Hourglass, Firewall, Lag Spike, Cooling Fan) = obraceny trojuhelnik
+pub fn is_slow_slot(kind: u8) -> bool {
+    crate::special::shoots(kind) && (kind - 1) % 6 == 3
+}
+
 pub fn double_outline(kind: u8) -> bool {
     crate::special::shoots(kind) && (kind - 1) % 6 == 2
 }
 
 #[derive(Resource)]
-pub struct ShapeMeshes { pub triangle: Handle<Mesh>, pub rhombus: Handle<Mesh>, pub star: Handle<Mesh>, outline: Handle<ColorMaterial> }
+pub struct ShapeMeshes { pub triangle: Handle<Mesh>, pub triangle_down: Handle<Mesh>, pub rhombus: Handle<Mesh>, pub star: Handle<Mesh>, outline: Handle<ColorMaterial> }
 
 impl ShapeMeshes {
     pub fn get(&self, s: TowerShape) -> Handle<Mesh> {
-        match s { TowerShape::Triangle => self.triangle.clone(), TowerShape::Rhombus => self.rhombus.clone(), TowerShape::Star => self.star.clone() }
+        match s { TowerShape::Triangle => self.triangle.clone(), TowerShape::TriangleDown => self.triangle_down.clone(), TowerShape::Rhombus => self.rhombus.clone(), TowerShape::Star => self.star.clone() }
     }
 }
 
@@ -59,6 +65,7 @@ pub fn setup_shape_meshes(mut commands: Commands, mut meshes: ResMut<Assets<Mesh
     let h = s / 2.0;
     commands.insert_resource(ShapeMeshes {
         triangle: meshes.add(Triangle2d::new(Vec2::new(0.0, h), Vec2::new(-h, -h + 2.0), Vec2::new(h, -h + 2.0))),
+        triangle_down: meshes.add(Triangle2d::new(Vec2::new(0.0, -h), Vec2::new(h, h - 2.0), Vec2::new(-h, h - 2.0))),
         rhombus: meshes.add(Rhombus::new(s, s)),
         star: meshes.add(star_mesh(h + 2.0, h * 0.5)),
         outline: materials.add(ColorMaterial::from_color(Color::srgba(0.0, 0.0, 0.0, 0.75))),
@@ -72,6 +79,7 @@ pub struct TowerShapeOutline;
 fn shape_polygon(shape: TowerShape) -> Vec<Vec2> {
     match shape {
         TowerShape::Triangle => vec![Vec2::new(0.0, 0.95), Vec2::new(-1.0, -0.8), Vec2::new(1.0, -0.8)],
+        TowerShape::TriangleDown => vec![Vec2::new(0.0, -0.95), Vec2::new(1.0, 0.8), Vec2::new(-1.0, 0.8)],
         TowerShape::Rhombus => vec![Vec2::new(0.0, 1.0), Vec2::new(1.0, 0.0), Vec2::new(0.0, -1.0), Vec2::new(-1.0, 0.0)],
         TowerShape::Star => (0..10).map(|i| {
             let r = if i % 2 == 0 { 1.0 } else { 0.48 };
@@ -135,7 +143,7 @@ pub fn setup_shape_images(mut commands: Commands, mut images: ResMut<Assets<Imag
     use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
     const SIZE: u32 = 64;
     let mut map = HashMap::new();
-    for shape in [TowerShape::Triangle, TowerShape::Rhombus, TowerShape::Star] {
+    for shape in [TowerShape::Triangle, TowerShape::TriangleDown, TowerShape::Rhombus, TowerShape::Star] {
         for double in [false, true] {
             let img = Image::new(Extent3d { width: SIZE, height: SIZE, depth_or_array_layers: 1 }, TextureDimension::D2, shape_pixels(shape, double, SIZE), TextureFormat::Rgba8UnormSrgb, RenderAssetUsages::default());
             map.insert((shape as u8, double), images.add(img));
@@ -149,10 +157,11 @@ pub fn spawn_shape_icon(p: &mut ChildBuilder, images: &ShapeImages, kind: u8, si
     let def = get_tower_def(kind, 1);
     let c = def.color.to_srgba();
     let text = if c.red + c.green + c.blue < 1.0 { Color::WHITE } else { Color::BLACK };
-    let text_top = if tower_shape(kind) == TowerShape::Triangle { size * 0.18 } else { 0.0 };
+    // zkratka do siroke casti trojuhelniku
+    let (text_top, text_bottom) = match tower_shape(kind) { TowerShape::Triangle => (size * 0.18, 0.0), TowerShape::TriangleDown => (0.0, size * 0.18), _ => (0.0, 0.0) };
     p.spawn((
         ImageNode { image: images.for_kind(kind), color: def.color, ..default() },
-        Node { width: Val::Px(size), height: Val::Px(size), justify_content: JustifyContent::Center, align_items: AlignItems::Center, padding: UiRect::top(Val::Px(text_top)), ..default() },
+        Node { width: Val::Px(size), height: Val::Px(size), justify_content: JustifyContent::Center, align_items: AlignItems::Center, padding: UiRect { top: Val::Px(text_top), bottom: Val::Px(text_bottom), ..default() }, ..default() },
         extra,
     )).with_children(|sq| {
         sq.spawn((Text::new(crate::constants::tower_tag(kind)), TextFont { font_size: (size * 0.27).clamp(8.0, 11.0), ..default() }, TextColor(text)));
@@ -203,9 +212,9 @@ mod tests {
     use super::*;
 
     #[test]
-    fn support_towers_are_triangles_damage_towers_rhombi_and_specials_stars() {
+    fn support_towers_are_triangles_slow_towers_inverted_damage_towers_rhombi_and_specials_stars() {
         for kind in 1..=30u8 {
-            let want = if kind % 6 == 0 { TowerShape::Triangle } else { TowerShape::Rhombus };
+            let want = match kind % 6 { 0 => TowerShape::Triangle, 4 => TowerShape::TriangleDown, _ => TowerShape::Rhombus };
             assert_eq!(tower_shape(kind), want, "vez {}", kind);
         }
         for kind in 31..=35u8 { assert_eq!(tower_shape(kind), TowerShape::Star); }

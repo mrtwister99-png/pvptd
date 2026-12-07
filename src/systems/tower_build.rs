@@ -143,7 +143,7 @@ pub fn spawn_tower(commands: &mut Commands, asset_server: &AssetServer, side: Si
         p.spawn((Text2d::new(format!("R{}", rank)), TextFont { font_size: 11.0, ..default() }, TextColor(Color::WHITE), Transform::from_xyz(0.0, -18.0, 1.0), TowerLevelText));
         // vez bez ikony: zkratka nazvu doprostred ctverecku, at se daji rozeznat (shaderove veze se poznaji podle vzhledu, zadny text)
         if tower_icon_path(kind).is_none() && !crate::fx::shader_tower(kind) {
-            p.spawn((Text2d::new(crate::constants::tower_tag(kind)), TextFont { font_size: 12.0, ..default() }, TextColor(if def.color.to_srgba().red + def.color.to_srgba().green + def.color.to_srgba().blue < 1.0 { Color::WHITE } else { Color::BLACK }), Transform::from_xyz(0.0, if crate::special::is_support(kind) { -6.0 } else { 2.0 }, 1.0)));
+            p.spawn((Text2d::new(crate::constants::tower_tag(kind)), TextFont { font_size: 12.0, ..default() }, TextColor(if def.color.to_srgba().red + def.color.to_srgba().green + def.color.to_srgba().blue < 1.0 { Color::WHITE } else { Color::BLACK }), Transform::from_xyz(0.0, if crate::special::is_support(kind) { -6.0 } else if crate::shapes::is_slow_slot(kind) { 8.0 } else { 2.0 }, 1.0)));
         }
     });
 }
