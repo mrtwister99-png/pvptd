@@ -1,7 +1,7 @@
-// TVARY VEZI: podpurne (power-up) veze = trojuhelnik, veze co davaji damage = kosoctverec,
-// Special budovy (symboly pod cilem) = hvezda. Barva zustava podle frakce (tower_def::faction_shade).
+// TVARY VEZI: damage veze = ctverec, DoT = mensi ctverec s ctvercovym ramem navic, slow = obraceny trojuhelnik,
+// power-up = kosoctverec, Special budovy (symboly pod cilem) = hvezda. Barva zustava podle frakce (tower_def::faction_shade).
 // Skupinove veze (splash / chain / multishot, 3. vez frakce) maji dvojity obrys.
-// Shaderove veze maji vlastni vzhled, dostanou pod sebe jen kosoctvercovou podlozku v barve frakce.
+// Shaderove veze maji vlastni vzhled, dostanou pod sebe jen podlozku sveho tvaru v barve frakce.
 // Pro UI (balicek, nabidka stavby) jsou tytez tvary jako bile obrazky, barvi se pres ImageNode.color.
 use bevy::prelude::*;
 use bevy::render::mesh::{Indices, PrimitiveTopology};
@@ -12,13 +12,14 @@ use crate::constants::CELL;
 use crate::tower_def::get_tower_def;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum TowerShape { Triangle, TriangleDown, Rhombus, Star }
+pub enum TowerShape { Square, FramedSquare, TriangleDown, Rhombus, Star }
 
 pub fn tower_shape(kind: u8) -> TowerShape {
     if crate::constants::is_special_tower(kind) { TowerShape::Star }
-    else if crate::special::is_support(kind) { TowerShape::Triangle }
+    else if crate::special::is_support(kind) { TowerShape::Rhombus }
     else if is_slow_slot(kind) { TowerShape::TriangleDown }
-    else { TowerShape::Rhombus }
+    else if is_dot_slot(kind) { TowerShape::FramedSquare }
+    else { TowerShape::Square }
 }
 
 // skupinova vez (3. ve frakci: Copypasta, Recycle Bin, Defragmenter, DDoS Swarm, Keyboard) = dvojity obrys
@@ -27,16 +28,21 @@ pub fn is_slow_slot(kind: u8) -> bool {
     crate::special::shoots(kind) && (kind - 1) % 6 == 3
 }
 
+// DoT vez = 5. ve frakci (Flamewar, Print Queue, Quarantine, Worm, Overheated CPU)
+pub fn is_dot_slot(kind: u8) -> bool {
+    crate::special::shoots(kind) && (kind - 1) % 6 == 4
+}
+
 pub fn double_outline(kind: u8) -> bool {
     crate::special::shoots(kind) && (kind - 1) % 6 == 2
 }
 
 #[derive(Resource)]
-pub struct ShapeMeshes { pub triangle: Handle<Mesh>, pub triangle_down: Handle<Mesh>, pub rhombus: Handle<Mesh>, pub star: Handle<Mesh>, outline: Handle<ColorMaterial> }
+pub struct ShapeMeshes { pub square: Handle<Mesh>, pub small_square: Handle<Mesh>, pub triangle_down: Handle<Mesh>, pub rhombus: Handle<Mesh>, pub star: Handle<Mesh>, frame: Handle<Mesh>, frame_edge: Handle<Mesh>, outline: Handle<ColorMaterial> }
 
 impl ShapeMeshes {
     pub fn get(&self, s: TowerShape) -> Handle<Mesh> {
-        match s { TowerShape::Triangle => self.triangle.clone(), TowerShape::TriangleDown => self.triangle_down.clone(), TowerShape::Rhombus => self.rhombus.clone(), TowerShape::Star => self.star.clone() }
+        match s { TowerShape::Square => self.square.clone(), TowerShape::FramedSquare => self.small_square.clone(), TowerShape::TriangleDown => self.triangle_down.clone(), TowerShape::Rhombus => self.rhombus.clone(), TowerShape::Star => self.star.clone() }
     }
 }
 
@@ -59,12 +65,30 @@ pub fn star_mesh(outer: f32, inner: f32) -> Mesh {
     m
 }
 
+// ctvercovy ram (mezikruzi): outer / inner = polovina vnejsi / vnitrni strany
+pub fn frame_mesh(outer: f32, inner: f32) -> Mesh {
+    let corners = [[-1.0, -1.0], [1.0, -1.0], [1.0, 1.0], [-1.0, 1.0]];
+    let pos: Vec<[f32; 3]> = [outer, inner].iter().flat_map(|&h| corners.map(|c| [c[0] * h, c[1] * h, 0.0])).collect();
+    let uv: Vec<[f32; 2]> = pos.iter().map(|p| [0.5 + p[0] / (2.0 * outer), 0.5 - p[1] / (2.0 * outer)]).collect();
+    let idx: Vec<u32> = (0..4u32).flat_map(|i| { let j = (i + 1) % 4; [i, j, 4 + j, i, 4 + j, 4 + i] }).collect();
+    let n = pos.len();
+    let mut m = Mesh::new(PrimitiveTopology::TriangleList, RenderAssetUsages::default());
+    m.insert_attribute(Mesh::ATTRIBUTE_POSITION, pos);
+    m.insert_attribute(Mesh::ATTRIBUTE_NORMAL, vec![[0.0, 0.0, 1.0]; n]);
+    m.insert_attribute(Mesh::ATTRIBUTE_UV_0, uv);
+    m.insert_indices(Indices::U32(idx));
+    m
+}
+
 // velikost tvaru = jako puvodni ctverecek veze (CELL - 6)
 pub fn setup_shape_meshes(mut commands: Commands, mut meshes: ResMut<Assets<Mesh>>, mut materials: ResMut<Assets<ColorMaterial>>) {
     let s = CELL - 6.0;
     let h = s / 2.0;
     commands.insert_resource(ShapeMeshes {
-        triangle: meshes.add(Triangle2d::new(Vec2::new(0.0, h), Vec2::new(-h, -h + 2.0), Vec2::new(h, -h + 2.0))),
+        square: meshes.add(Rectangle::new(s * 0.84, s * 0.84)), // o kus mensi, aby se vesel i dvojity obrys
+        small_square: meshes.add(Rectangle::new(h * 1.04, h * 1.04)),
+        frame: meshes.add(frame_mesh(h - 0.5, h - 4.5)),
+        frame_edge: meshes.add(frame_mesh(h + 1.0, h - 6.0)),
         triangle_down: meshes.add(Triangle2d::new(Vec2::new(0.0, -h), Vec2::new(h, h - 2.0), Vec2::new(-h, h - 2.0))),
         rhombus: meshes.add(Rhombus::new(s, s)),
         star: meshes.add(star_mesh(h + 2.0, h * 0.5)),
@@ -78,7 +102,8 @@ pub struct TowerShapeOutline;
 // obrys tvaru v jednotkach [-1, 1] (spicka nahoru)
 fn shape_polygon(shape: TowerShape) -> Vec<Vec2> {
     match shape {
-        TowerShape::Triangle => vec![Vec2::new(0.0, 0.95), Vec2::new(-1.0, -0.8), Vec2::new(1.0, -0.8)],
+        TowerShape::Square => square_polygon(0.86),
+        TowerShape::FramedSquare => square_polygon(0.56), // ram kolem prida shape_pixels
         TowerShape::TriangleDown => vec![Vec2::new(0.0, -0.95), Vec2::new(1.0, 0.8), Vec2::new(-1.0, 0.8)],
         TowerShape::Rhombus => vec![Vec2::new(0.0, 1.0), Vec2::new(1.0, 0.0), Vec2::new(0.0, -1.0), Vec2::new(-1.0, 0.0)],
         TowerShape::Star => (0..10).map(|i| {
@@ -87,6 +112,10 @@ fn shape_polygon(shape: TowerShape) -> Vec<Vec2> {
             Vec2::new(r * a.cos(), r * a.sin())
         }).collect(),
     }
+}
+
+fn square_polygon(h: f32) -> Vec<Vec2> {
+    vec![Vec2::new(-h, h), Vec2::new(h, h), Vec2::new(h, -h), Vec2::new(-h, -h)]
 }
 
 fn inside(poly: &[Vec2], p: Vec2) -> bool {
@@ -117,8 +146,16 @@ pub fn shape_pixels(shape: TowerShape, double: bool, size: u32) -> Vec<u8> {
     for y in 0..size {
         for x in 0..size {
             let p = Vec2::new((x as f32 + 0.5) * px - 1.0, 1.0 - (y as f32 + 0.5) * px);
-            if !inside(&poly, p) { continue; }
-            let d = edge_dist(&poly, p);
+            let d = if inside(&poly, p) {
+                edge_dist(&poly, p)
+            } else if shape == TowerShape::FramedSquare {
+                // ram: pas mezi ctverci o polovine strany 0.70 a 1.0
+                let r = p.x.abs().max(p.y.abs());
+                if r < 0.70 { continue; }
+                (r - 0.70).min(1.0 - r)
+            } else {
+                continue;
+            };
             let black = d < line || (double && d >= 2.0 * line && d < 3.0 * line);
             let v = if black { 0 } else { 255 };
             let alpha = (d / px).clamp(0.0, 1.0); // vyhlazeny okraj
@@ -143,7 +180,7 @@ pub fn setup_shape_images(mut commands: Commands, mut images: ResMut<Assets<Imag
     use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
     const SIZE: u32 = 64;
     let mut map = HashMap::new();
-    for shape in [TowerShape::Triangle, TowerShape::TriangleDown, TowerShape::Rhombus, TowerShape::Star] {
+    for shape in [TowerShape::Square, TowerShape::FramedSquare, TowerShape::TriangleDown, TowerShape::Rhombus, TowerShape::Star] {
         for double in [false, true] {
             let img = Image::new(Extent3d { width: SIZE, height: SIZE, depth_or_array_layers: 1 }, TextureDimension::D2, shape_pixels(shape, double, SIZE), TextureFormat::Rgba8UnormSrgb, RenderAssetUsages::default());
             map.insert((shape as u8, double), images.add(img));
@@ -158,10 +195,10 @@ pub fn spawn_shape_icon(p: &mut ChildBuilder, images: &ShapeImages, kind: u8, si
     let c = def.color.to_srgba();
     let text = if c.red + c.green + c.blue < 1.0 { Color::WHITE } else { Color::BLACK };
     // zkratka do siroke casti trojuhelniku
-    let (text_top, text_bottom) = match tower_shape(kind) { TowerShape::Triangle => (size * 0.18, 0.0), TowerShape::TriangleDown => (0.0, size * 0.18), _ => (0.0, 0.0) };
+    let text_bottom = if tower_shape(kind) == TowerShape::TriangleDown { size * 0.18 } else { 0.0 };
     p.spawn((
         ImageNode { image: images.for_kind(kind), color: def.color, ..default() },
-        Node { width: Val::Px(size), height: Val::Px(size), justify_content: JustifyContent::Center, align_items: AlignItems::Center, padding: UiRect { top: Val::Px(text_top), bottom: Val::Px(text_bottom), ..default() }, ..default() },
+        Node { width: Val::Px(size), height: Val::Px(size), justify_content: JustifyContent::Center, align_items: AlignItems::Center, padding: UiRect { bottom: Val::Px(text_bottom), ..default() }, ..default() },
         extra,
     )).with_children(|sq| {
         sq.spawn((Text::new(crate::constants::tower_tag(kind)), TextFont { font_size: (size * 0.27).clamp(8.0, 11.0), ..default() }, TextColor(text)));
@@ -196,6 +233,15 @@ pub fn tower_shape_system(
         let col = get_tower_def(kind, 1).color;
         let mat = cache.entry(kind).or_insert_with(|| materials.add(ColorMaterial::from_color(col))).clone();
         let outline = shapes.outline.clone();
+        if tower_shape(kind) == TowerShape::FramedSquare {
+            // ctvercovy ram kolem mensiho ctverce, mezi nimi je videt pole
+            let (frame, edge) = (shapes.frame.clone(), shapes.frame_edge.clone());
+            let (frame_mat, edge_mat) = (mat.clone(), outline.clone());
+            commands.entity(e).with_children(|p| {
+                p.spawn((Mesh2d(edge), MeshMaterial2d(edge_mat), Transform::from_xyz(0.0, 0.0, -0.2), TowerShapeOutline));
+                p.spawn((Mesh2d(frame), MeshMaterial2d(frame_mat), Transform::from_xyz(0.0, 0.0, -0.15), TowerShapeOutline));
+            });
+        }
         commands.entity(e).remove::<Sprite>().insert((Mesh2d(mesh.clone()), MeshMaterial2d(mat.clone()))).with_children(|p| {
             // obrys: cerna / (u skupinovych) barva veze / cerna - vrstvy za sebou, kazda o kus vetsi
             let layers: &[(f32, bool)] = if double { &[(1.10, true), (1.20, false), (1.30, true)] } else { &[(1.14, true)] };
@@ -212,9 +258,9 @@ mod tests {
     use super::*;
 
     #[test]
-    fn support_towers_are_triangles_slow_towers_inverted_damage_towers_rhombi_and_specials_stars() {
+    fn damage_towers_are_squares_dot_framed_slow_triangles_support_rhombi_and_specials_stars() {
         for kind in 1..=30u8 {
-            let want = match kind % 6 { 0 => TowerShape::Triangle, 4 => TowerShape::TriangleDown, _ => TowerShape::Rhombus };
+            let want = match kind % 6 { 0 => TowerShape::Rhombus, 4 => TowerShape::TriangleDown, 5 => TowerShape::FramedSquare, _ => TowerShape::Square };
             assert_eq!(tower_shape(kind), want, "vez {}", kind);
         }
         for kind in 31..=35u8 { assert_eq!(tower_shape(kind), TowerShape::Star); }
@@ -229,6 +275,15 @@ mod tests {
         let double = shape_pixels(TowerShape::Rhombus, true, 64);
         let black = |px: &[u8]| px.chunks(4).filter(|c| c[3] > 200 && c[0] == 0).count();
         assert!(black(&double) > black(&single) * 3 / 2);
+    }
+
+    #[test]
+    fn dot_icon_has_a_gap_between_the_small_square_and_its_frame() {
+        let px = shape_pixels(TowerShape::FramedSquare, false, 64);
+        let alpha = |x: usize| px[(32 * 64 + x) * 4 + 3];
+        assert!(alpha(32) > 200); // stred
+        assert_eq!(alpha(11), 0); // mezera
+        assert!(alpha(4) > 200);  // ram
     }
 
     #[test]

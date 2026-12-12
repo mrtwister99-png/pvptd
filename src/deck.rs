@@ -30,12 +30,14 @@ pub fn tab_color(tab: usize, active: bool) -> Color {
     Color::srgb(r * k, g * k, b * k)
 }
 
-// veze jedne zalozky (frakce nebo Special)
+// veze jedne zalozky (frakce nebo Special); u frakce nahore 3 damage veze, pod nimi DoT, slow, power-up
 pub fn tab_kinds(tab: usize) -> Vec<u8> {
-    ALL_TOWERS.iter().map(|t| t.0).filter(|&k| match crate::tower_def::faction_of(k) {
+    let mut kinds: Vec<u8> = ALL_TOWERS.iter().map(|t| t.0).filter(|&k| match crate::tower_def::faction_of(k) {
         Some(f) => f == tab,
         None => tab == crate::tower_def::FACTIONS.len(),
-    }).collect()
+    }).collect();
+    if tab < crate::tower_def::FACTIONS.len() { kinds.swap(3, 4); } // ID: slow je 4. a DoT 5. ve frakci
+    kinds
 }
 
 fn tab_title(tab: usize) -> &'static str {
@@ -89,8 +91,8 @@ fn deck_tower_button(p: &mut ChildBuilder, asset_server: &AssetServer, shapes: &
     )).with_children(|b| {
         match tower_icon_path(kind) {
             Some(path) => { b.spawn((ImageNode::new(asset_server.load(path)), Node { width: Val::Px(24.0), height: Val::Px(24.0), ..default() })); }
-            // tvar podle role (trojuhelnik power-up, kosoctverec damage, dvojity obrys skupinova, hvezda Special)
-            None => crate::shapes::spawn_shape_icon(b, shapes, kind, 30.0, ()),
+            // tvar podle role (ctverec damage, maly ctverec v ramu DoT, trojuhelnik slow, kosoctverec power-up, hvezda Special)
+            None => crate::shapes::spawn_shape_icon(b, shapes, kind, 34.0, ()),
         }
         // nazev se zalamuje do sirky dlazdice, aby se vesel i na uzky displej telefonu
         b.spawn(Node { width: Val::Px(100.0), justify_content: JustifyContent::Center, ..default() }).with_children(|n| {
@@ -280,7 +282,8 @@ mod tests {
     #[test]
     fn tabs_cover_every_tower_once() {
         let mut all: Vec<u8> = (0..DECK_TABS).flat_map(tab_kinds).collect();
-        assert_eq!(tab_kinds(0).len(), 6);
+        assert_eq!(tab_kinds(0), vec![1, 2, 3, 5, 4, 6]); // damage nahore, pod nimi DoT, slow, power-up
+        assert_eq!(tab_kinds(4), vec![25, 26, 27, 29, 28, 30]);
         assert_eq!(tab_kinds(5).len(), 5);
         all.sort_unstable();
         assert_eq!(all, (1..=35).collect::<Vec<u8>>());
