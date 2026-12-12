@@ -18,18 +18,26 @@ impl Default for RoundState {
     }
 }
 
-// rezim zapasu vybrany v menu po HRAT: proti botovi, nebo TEST (jen vlastni lajna, neomezene penize,
+// rezim zapasu vybrany v menu po HRAT: proti botovi, SOLO (jen vlastni lajna proti vlnam, pravidla a ekonomika
+// jako proti botovi; po posledni vlne vyhra), nebo TEST (jen vlastni lajna, neomezene penize,
 // vsechny veze, posilani creepu kdykoli na sebe, zivoty se nepocitaji)
 #[derive(Resource, Default, Clone, Copy, PartialEq, Eq, Debug)]
-pub enum GameMode { #[default] VsBot, Test }
+pub enum GameMode { #[default] VsBot, Solo, Test }
 
 impl GameMode {
     pub fn is_test(self) -> bool { self == GameMode::Test }
+    pub fn has_bot(self) -> bool { self == GameMode::VsBot }
+    // lajny, ktere se v zapase hraji
+    pub fn lanes(self) -> &'static [crate::components::Side] {
+        use crate::components::Side;
+        if self.has_bot() { &Side::ALL } else { &[Side::Player] }
+    }
 }
 
 // run podminky pro systemy, ktere bezi jen v jednom rezimu
 pub fn in_test_mode(mode: Res<GameMode>) -> bool { mode.is_test() }
 pub fn not_test_mode(mode: Res<GameMode>) -> bool { !mode.is_test() }
+pub fn in_bot_mode(mode: Res<GameMode>) -> bool { mode.has_bot() }
 
 // v testu se gold i diamanty pořád doplňují na tuhle hodnotu
 pub const TEST_GOLD: i32 = 1_000_000;

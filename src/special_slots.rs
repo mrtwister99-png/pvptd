@@ -58,11 +58,10 @@ fn slot_x(side: Side, n: usize, i: usize) -> f32 {
     side.lane_x() - total / 2.0 + SLOT / 2.0 + i as f32 * (SLOT + GAP)
 }
 
-// OnEnter(Playing) po setup: symboly Special budov pod cilem obou lajn (v TESTu jen hracova)
+// OnEnter(Playing) po setup: symboly Special budov pod cilem obou lajn (v SOLO a TESTu jen hracova)
 pub fn spawn_special_slots(mut commands: Commands, sides: Res<Sides>, mode: Res<crate::resources::GameMode>, shapes: Res<crate::shapes::ShapeMeshes>, mut materials: ResMut<Assets<ColorMaterial>>) {
     let frame_mat = materials.add(ColorMaterial::from_color(Color::srgb(1.0, 0.85, 0.2)));
-    let lanes: &[Side] = if mode.is_test() { &[Side::Player] } else { &Side::ALL };
-    for &side in lanes {
+    for &side in mode.lanes() {
         let kinds = deck_specials(&sides.get(side).deck);
         for (i, &kind) in kinds.iter().enumerate() {
             let x = slot_x(side, kinds.len(), i);

@@ -5,6 +5,12 @@ use crate::resources::{Sides, WaveCount, RoundState, RoundPhase, WavePaused, Mat
 use crate::wave_def::{wave_def, is_boss_wave, LAST_WAVE};
 use crate::menu::{AppState, PendingPauseAction, PauseAction, PauseOutcome, resolve_pause_confirmation};
 
+// zivoty v horni liste a na konci zapasu (bez bota jen moje)
+fn lives_line(mode: GameMode, sides: &Sides) -> String {
+    let mine = sides.get(Side::Player).lives;
+    if mode.has_bot() { format!("Zivoty: {} | Bot: {}", mine, sides.get(Side::Bot).lives) } else { format!("Zivoty: {}", mine) }
+}
+
 // pravy horni ctverecek: vzdy zivoty soupere (bota) + kam tlacitko prepne
 pub fn opponent_hp_system(
     sides: Res<Sides>,
@@ -34,7 +40,7 @@ pub fn update_ui(
         for mut t in q_diamond.iter_mut() { t.0 = format!("Diamonds: {}", sides.get(Side::Player).diamonds); }
     }
     if sides.is_changed() && !mode.is_test() {
-        let s = format!("Zivoty: {} | Bot: {}", sides.get(Side::Player).lives, sides.get(Side::Bot).lives);
+        let s = lives_line(*mode, &sides);
         for mut t in q_esc.iter_mut() { if t.0 != s { t.0 = s.clone(); } }
     }
     if wave.is_changed() {
@@ -82,12 +88,13 @@ pub fn game_over_system(
     mut paused: ResMut<WavePaused>,
     sides: Res<Sides>,
     q_root: Query<(), With<GameOverRoot>>,
+    mode: Res<GameMode>,
 ) {
     let Some(winner) = over.0 else { return; };
     if !q_root.is_empty() { return; }
     paused.0 = true;
     let (title, color) = if winner == Side::Player { ("VYHRA!", Color::srgb(0.3, 0.9, 0.35)) } else { ("PROHRA", Color::srgb(0.95, 0.3, 0.3)) };
-    let score = format!("Zivoty: {} | Bot: {}", sides.get(Side::Player).lives, sides.get(Side::Bot).lives);
+    let score = lives_line(*mode, &sides);
     commands.spawn((
         Node {
             position_type: PositionType::Absolute,

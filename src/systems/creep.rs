@@ -12,12 +12,13 @@ use crate::utils::{world_to_grid, grid_to_world, compute_path};
 // Pauza (prvni je delsi = stavba) -> kolo: na obe lajny prijde stejna vlna z GDD (mali + velci creepove, kazda 5. vlna boss).
 // Kolo skonci, az z obou lajn zmizi vsichni creepi automaticke vlny (zabiti nebo prosli), nejpozdeji po ROUND_MAX_SECS
 // (vlna 30 a dal ceka, az dojdou vsichni). Pak gold za prezitou vlnu a pauza ROUND_PAUSE_SECS. Posilat jde jen behem kola.
+// SOLO: vlna chodi jen na hracovu lajnu a vycistena posledni vlna = vyhra.
 pub fn round_system(
     mut commands: Commands,
     time: Res<Time>,
     mut round: ResMut<RoundState>,
     mut wave: ResMut<WaveCount>,
-    paused: Res<WavePaused>,
+    (paused, mode): (Res<WavePaused>, Res<GameMode>),
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<ColorMaterial>>,
     assets: Res<CreepAssets>,
@@ -39,13 +40,13 @@ pub fn round_system(
             round.elapsed = 0.0;
             stats.sends = [0; 2];
             stats.mini_bosses = [0; 2];
-            spawn_round_wave(&mut commands, &mut meshes, &mut materials, &assets, &asset_server, wave.0, &Side::ALL);
+            spawn_round_wave(&mut commands, &mut meshes, &mut materials, &assets, &asset_server, wave.0, mode.lanes());
             if let Some((b, _)) = wave_def(wave.0).boss {
                 let d = boss_def(b);
                 show_msg(&mut msg, &mut msg_text, &format!("BOSS: {} - \"{}\"", d.name, d.quote));
             }
             // log ekonomiky na zacatku kola (ladeni): gold, income a hodnota vezi kazde strany
-            for side in Side::ALL {
+            for &side in mode.lanes() {
                 let st = sides.get(side);
                 let invested: i32 = towers.iter().filter(|t| t.side == side).map(|t| t.invested).sum();
                 println!("EKONOMIKA kolo {} {:?}: gold {} income {:.0} veze {}G zivoty {} diamanty {}", wave.0, side, st.gold, st.income.amount, invested, st.lives, st.diamonds);
@@ -60,11 +61,14 @@ pub fn round_system(
             round.timer = Timer::from_seconds(ROUND_PAUSE_SECS, TimerMode::Once);
             // gold za prezitou vlnu (GDD 10) + ekonomicke veze
             let reward = wave_def(wave.0).reward;
-            for side in Side::ALL { sides.get_mut(side).gold += reward; }
+            for &side in mode.lanes() { sides.get_mut(side).gold += reward; }
             println!("Kolo {} skonceno, +{}G za prezitou vlnu, pauza {} s", wave.0, reward, ROUND_PAUSE_SECS);
             // konec 30. vlny: vic zivotu vyhrava, pri shode vic zpusobenych leaku, pak rychlejsi zabiti posledniho bosse,
             // jinak sudden death (dalsi leak = konec)
-            if wave.0 == gdd::LAST_WAVE {
+            if wave.0 == gdd::LAST_WAVE && !mode.has_bot() {
+                over.0 = Some(Side::Player);
+                println!("SOLO: posledni vlna vycistena, vyhra (zivoty {})", sides.get(Side::Player).lives);
+            } else if wave.0 == gdd::LAST_WAVE {
                 match decide_after_last_wave(&sides, &stats) {
                     Some(winner) => { over.0 = Some(winner); println!("KONEC PO 30. VLNE - vitez {:?}", winner); }
                     None => { stats.sudden_death = true; println!("SUDDEN DEATH: dalsi leak = konec"); }
@@ -614,9 +618,10 @@ pub fn despawn_dead_and_count(
             let (lost, gained) = gdd::leak_lives(creep.leak_cost, wave.0);
             let lost = lost.min(sides.get(loser).lives);
             sides.get_mut(loser).lives -= lost;
-            sides.get_mut(winner).lives = (sides.get(winner).lives + gained.min(lost)).min(TOTAL_LIVES);
+            // v SOLO zadny souper neni: zivoty ani diamant nikdo neziska
+            if mode.has_bot() { sides.get_mut(winner).lives = (sides.get(winner).lives + gained.min(lost)).min(TOTAL_LIVES); }
             if let Some(b) = boss.filter(|_| !leaked) {
-                award_boss_diamond(&mut sides, winner); // propusteny boss (poprve): diamant dostane souper
+                if mode.has_bot() { award_boss_diamond(&mut sides, winner); } // propusteny boss (poprve): diamant dostane souper
                 if b.kind == BossKind::DanovyUrad { let st = sides.get_mut(loser); st.gold = (st.gold - gdd::URAD_LEAK_GOLD).max(0); }
             }
             if sides.get(loser).lives == 0 && std::env::var("SIM_ENDLESS").is_err() { // SIM_ENDLESS=1: simulace bot vs bot nekonci
@@ -701,9 +706,10 @@ pub fn freeze_system(
     }
 }
 
-// zaplati, zapocita income (vyplati se az pri dalsim ticku) a posle jednotku na lajnu `target`.
+// zaplati, zapocita income (vyplati se az pri dalsim ticku) a posle jednotku na lajnu `target`
+// (None = SOLO: souper neni, jednotka odejde mimo mapu a zustane jen cena a income, aby ekonomika byla jako proti botovi).
 // Rychlost od Express Routeru se zamkne pri odeslani (pozdejsi upgrade uz jednotku nezrychli).
-pub fn send_unit(commands: &mut Commands, assets: &CreepAssets, meshes: &mut Assets<Mesh>, materials: &mut Assets<ColorMaterial>, asset_server: &AssetServer, sides: &mut Sides, stats: &mut MatchStats, from: Side, target: Side, kind: u8, wave: u32) {
+pub fn send_unit(commands: &mut Commands, assets: &CreepAssets, meshes: &mut Assets<Mesh>, materials: &mut Assets<ColorMaterial>, asset_server: &AssetServer, sides: &mut Sides, stats: &mut MatchStats, from: Side, target: Option<Side>, kind: u8, wave: u32) {
     let def = send_def(kind);
     let st = sides.get_mut(from);
     st.gold -= def.cost;
@@ -711,6 +717,7 @@ pub fn send_unit(commands: &mut Commands, assets: &CreepAssets, meshes: &mut Ass
     let speed_bonus = crate::tower_def::special_bonus(st.special_ranks[(crate::special::EXPRESS_ROUTER - crate::special::ACCOUNTING_DAEMON) as usize]);
     stats.sends[from.idx()] += 1;
     if def.mini_boss { stats.mini_bosses[from.idx()] += 1; }
+    let Some(target) = target else { return; };
     let x = target.lane_x() + rand::thread_rng().gen_range(-LANE_W * 0.35..LANE_W * 0.35);
     let pos = Vec2::new(x, LANE_Y + LANE_H / 2.0 + SPAWN_ABOVE);
     let role = if def.mini_boss { CreepRole::MiniBoss } else if def.leak >= 2 { CreepRole::Big } else { CreepRole::Small };
@@ -758,7 +765,7 @@ pub fn send_unit_system(
         // v testu kdykoli, bez limitu a na vlastni lajnu (zkouseni vezi)
         if mode.is_test() {
             let mut st = MatchStats::default();
-            send_unit(&mut commands, &assets, &mut meshes, &mut materials, &asset_server, &mut sides, &mut st, Side::Player, Side::Player, kind, wave.0);
+            send_unit(&mut commands, &assets, &mut meshes, &mut materials, &asset_server, &mut sides, &mut st, Side::Player, Some(Side::Player), kind, wave.0);
             show!(format!("Odeslano: {}", send_def(kind).name));
             continue;
         }
@@ -773,7 +780,7 @@ pub fn send_unit_system(
             show!(format!("Malo goldu na {}: potreba {}G, mas {}G", def.name, def.cost, gold));
             continue;
         }
-        send_unit(&mut commands, &assets, &mut meshes, &mut materials, &asset_server, &mut sides, &mut stats, Side::Player, Side::Bot, kind, wave.0);
+        send_unit(&mut commands, &assets, &mut meshes, &mut materials, &asset_server, &mut sides, &mut stats, Side::Player, mode.has_bot().then_some(Side::Bot), kind, wave.0);
         show!(format!("Odeslano: {} za {}G (+{} income)", def.name, def.cost, def.income));
     }
 }
@@ -1371,6 +1378,57 @@ mod tests {
             app.world().resource::<Sides>().get(Side::Player).gold,
             crate::constants::START_GOLD + reward
         );
+    }
+
+    #[test]
+    fn solo_round_rewards_only_the_player_and_the_last_wave_wins() {
+        let mut app = round_test_app(gdd::LAST_WAVE, 2.0);
+        app.insert_resource(GameMode::Solo);
+        app.update();
+
+        assert_eq!(app.world().resource::<MatchOver>().0, Some(Side::Player));
+        assert!(!app.world().resource::<MatchStats>().sudden_death);
+        let sides = app.world().resource::<Sides>();
+        assert_eq!(sides.get(Side::Player).gold, crate::constants::START_GOLD + wave_def(gdd::LAST_WAVE).reward);
+        assert_eq!(sides.get(Side::Bot).gold, crate::constants::START_GOLD);
+    }
+
+    #[test]
+    fn solo_leak_of_the_last_life_loses_and_nobody_gains_anything() {
+        let mut app = outcome_test_app(10);
+        app.insert_resource(GameMode::Solo);
+        app.world_mut().resource_mut::<Sides>().get_mut(Side::Player).lives = 1;
+        app.world_mut().resource_mut::<Sides>().get_mut(Side::Bot).lives = 5;
+        app.world_mut().spawn((
+            Transform::from_xyz(0.0, LANE_Y - LANE_H / 2.0 - 20.0, 0.0),
+            Health(100.0),
+            MaxHealth(100.0),
+            test_creep(),
+            Side::Player,
+        ));
+
+        app.update();
+
+        assert_eq!(app.world().resource::<MatchOver>().0, Some(Side::Bot));
+        let sides = app.world().resource::<Sides>();
+        assert_eq!(sides.get(Side::Player).lives, 0);
+        assert_eq!(sides.get(Side::Bot).lives, 5);
+    }
+
+    #[test]
+    fn a_send_without_an_opponent_costs_gold_adds_income_and_spawns_nothing() {
+        let mut app = outcome_test_app(1);
+        app.add_systems(Update, |mut commands: Commands, assets: Res<CreepAssets>, mut meshes: ResMut<Assets<Mesh>>, mut materials: ResMut<Assets<ColorMaterial>>, asset_server: Res<AssetServer>, mut sides: ResMut<Sides>, mut stats: ResMut<MatchStats>| {
+            send_unit(&mut commands, &assets, &mut meshes, &mut materials, &asset_server, &mut sides, &mut stats, Side::Player, None, 1, 1);
+        });
+
+        app.update();
+
+        let def = send_def(1);
+        let player = app.world().resource::<Sides>().get(Side::Player);
+        assert_eq!(player.gold, crate::constants::START_GOLD - def.cost);
+        assert_eq!(player.income.amount, gdd::BASE_INCOME as f32 + def.income as f32);
+        assert_eq!(app.world_mut().query::<&Creep>().iter(app.world()).count(), 0);
     }
 
     #[test]

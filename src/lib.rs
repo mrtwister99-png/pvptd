@@ -137,7 +137,7 @@ pub fn main() {
             safe_area_system,
             cheat_button_system,
             tower_aura_system,
-            switch_view_system.run_if(not_test_mode),
+            switch_view_system.run_if(in_bot_mode),
             game_over_system,
             game_over_button_system,
             bot_system.run_if(not_test_mode),
@@ -219,7 +219,7 @@ fn dev_screenshot_system(
 }
 
 // test na PC: s promennou prostredi AUTOPLAY=1 se preskoci menu a rovnou zacne zapas
-// (AUTOPLAY=test = rovnou TEST rezim)
+// (AUTOPLAY=test = rovnou TEST rezim, AUTOPLAY=solo = rovnou SOLO; SOLO s AUTOPLAY_BOTH=1 hraje za hrace bot)
 // GAME_SPEED=4 = hra bezi 4x rychleji (testy ekonomiky bot proti botovi)
 #[derive(Resource)]
 struct AutoplayRun {
@@ -234,7 +234,7 @@ pub(crate) fn dev_cheat_enabled() -> bool {
 }
 
 fn should_show_cheat(mode: GameMode, dev_cheat: bool) -> bool {
-    mode == GameMode::VsBot && dev_cheat
+    !mode.is_test() && dev_cheat
 }
 
 fn autoplay_system(
@@ -250,6 +250,7 @@ fn autoplay_system(
     let Ok(v) = std::env::var("AUTOPLAY") else { return; };
     if v == "deck" { next.set(AppState::DeckSelect); return; } // rovnou obrazovka BALICEK (kontrola vzhledu)
     if v == "test" { *mode = GameMode::Test; }
+    if v == "solo" { *mode = GameMode::Solo; }
     let exit_on_game_over = std::env::var("AUTOPLAY_EXIT_ON_GAME_OVER")
         .map_or(false, |value| value == "1");
     let timeout = match std::env::var("AUTOPLAY_TIMEOUT_SECS") {
@@ -271,8 +272,10 @@ fn autoplay_system(
     next.set(AppState::Playing);
 }
 
-fn smoke_end_reason(wave: &WaveCount, stats: &MatchStats) -> &'static str {
-    if stats.sudden_death {
+fn smoke_end_reason(mode: GameMode, winner: Side, wave: &WaveCount, stats: &MatchStats) -> &'static str {
+    if mode == GameMode::Solo && winner == Side::Player {
+        "solo_cleared"
+    } else if stats.sudden_death {
         "sudden_death_leak"
     } else if wave.0 >= wave_def::LAST_WAVE {
         "last_wave_tiebreak"
@@ -310,7 +313,7 @@ fn autoplay_exit_system(
             *mode,
             wave.0,
             winner,
-            smoke_end_reason(&wave, &stats),
+            smoke_end_reason(*mode, winner, &wave, &stats),
             game_seconds,
             real_seconds,
             first_leak
@@ -370,14 +373,13 @@ fn setup(
         let mut all = basic;
         all.extend(special);
         all.shuffle(&mut rng);
-        println!("Balicek hrace {:?}, bota {:?}", deck.0, all);
+        if mode.has_bot() { println!("Balicek hrace {:?}, bota {:?}", deck.0, all); }
         sides.get_mut(Side::Bot).deck = all;
     }
 
     // dve lajny: hracova a bota (posunuta o SIDE_OFFSET_X); bot ma lehce cervenejsi pozadi
-    // TEST: jen vlastni hraci pole (bot neni)
-    let lanes: &[Side] = if test { &[Side::Player] } else { &Side::ALL };
-    for &side in lanes {
+    // SOLO a TEST: jen vlastni hraci pole (bot neni)
+    for &side in mode.lanes() {
         let lane_x = side.lane_x();
         let bg = if side == Side::Player { Color::srgb(0.16, 0.16, 0.18) } else { Color::srgb(0.2, 0.15, 0.16) };
         commands.spawn((
@@ -417,7 +419,11 @@ fn setup(
         commands.spawn((Sprite { color: Color::srgb(0.3, 0.3, 0.35), custom_size: Some(Vec2::new(LANE_W, 4.0)), ..default() }, Transform::from_xyz(lane_x, LANE_Y - LANE_H / 2.0, -8.0)));
 
         // nadpis nad lajnou, at je jasne, ci je
-        let title = if test { "TEST" } else if side == Side::Player { "TY" } else { "BOT" };
+        let title = match *mode {
+            GameMode::Test => "TEST",
+            GameMode::Solo => "SOLO",
+            GameMode::VsBot => if side == Side::Player { "TY" } else { "BOT" },
+        };
         commands.spawn((Text2d::new(title), TextFont { font_size: 22.0, ..default() }, TextColor(Color::srgba(1.0, 1.0, 1.0, 0.5)), Transform::from_xyz(lane_x, LANE_Y + LANE_H / 2.0 + 24.0, -7.0)));
     }
 
@@ -457,7 +463,7 @@ fn setup(
             row.spawn((Text::new("Diamonds: 0"), TextFont { font_size: 12.0, ..default() }, TextColor(Color::WHITE), DiamondText));
         });
         p.spawn(Node { flex_direction: FlexDirection::Row, column_gap: Val::Px(12.0), align_items: AlignItems::Center, ..default() }).with_children(|row| {
-            row.spawn((Text::new("Zivoty: 15 | Bot: 15"), TextFont { font_size: 12.0, ..default() }, TextColor(Color::WHITE), LivesText));
+            row.spawn((Text::new(if mode.has_bot() { "Zivoty: 15 | Bot: 15" } else { "Zivoty: 15" }), TextFont { font_size: 12.0, ..default() }, TextColor(Color::WHITE), LivesText));
             row.spawn((Text::new("Vlna: 0"), TextFont { font_size: 12.0, ..default() }, TextColor(Color::WHITE), WaveText));
         });
     });
@@ -484,8 +490,8 @@ fn setup(
         });
     });
 
-    // === vpravo nahore - prepnout pohled na lajnu soupere a zpet (nebo klavesa Tab); v testu souper neni ===
-    if !test { commands.spawn((
+    // === vpravo nahore - prepnout pohled na lajnu soupere a zpet (nebo klavesa Tab); v SOLO a testu souper neni ===
+    if mode.has_bot() { commands.spawn((
         Button,
         Node { position_type: PositionType::Absolute, top: Val::Px(68.0 + SAFE_TOP), right: Val::Px(8.0), width: Val::Px(64.0), height: Val::Px(64.0), justify_content: JustifyContent::Center, align_items: AlignItems::Center, ..default() },
         BackgroundColor(Color::srgb(0.55, 0.2, 0.2)),
@@ -782,15 +788,16 @@ mod tests {
     #[test]
     fn smoke_end_reason_distinguishes_lives_tiebreak_and_sudden_death() {
         let stats = MatchStats::default();
-        assert_eq!(smoke_end_reason(&WaveCount(1), &stats), "lives_exhausted");
+        assert_eq!(smoke_end_reason(GameMode::VsBot, Side::Bot, &WaveCount(1), &stats), "lives_exhausted");
+        assert_eq!(smoke_end_reason(GameMode::Solo, Side::Player, &WaveCount(wave_def::LAST_WAVE), &stats), "solo_cleared");
         assert_eq!(
-            smoke_end_reason(&WaveCount(wave_def::LAST_WAVE), &stats),
+            smoke_end_reason(GameMode::VsBot, Side::Player, &WaveCount(wave_def::LAST_WAVE), &stats),
             "last_wave_tiebreak"
         );
         let mut sudden = MatchStats::default();
         sudden.sudden_death = true;
         assert_eq!(
-            smoke_end_reason(&WaveCount(wave_def::LAST_WAVE), &sudden),
+            smoke_end_reason(GameMode::VsBot, Side::Bot, &WaveCount(wave_def::LAST_WAVE), &sudden),
             "sudden_death_leak"
         );
     }
@@ -871,6 +878,22 @@ mod tests {
         assert_eq!(app.world().resource::<GameMode>(), &GameMode::VsBot);
         assert_eq!(app.world().resource::<Deck>().0, vec![2, 3, 4, 5, 16, 17]);
         assert!(app.world().get_entity(stale_entity).is_err());
+    }
+
+    #[test]
+    fn menu_solo_button_starts_a_solo_match_with_only_the_players_lane() {
+        let mut app = App::new();
+        app.insert_resource(GameMode::VsBot)
+            .insert_resource(NextState::<AppState>::default())
+            .add_systems(Update, menu_button_system);
+        app.world_mut().spawn((Interaction::Pressed, MenuButton(MenuAction::PlaySolo)));
+
+        app.update();
+
+        let mode = *app.world().resource::<GameMode>();
+        assert_eq!(mode, GameMode::Solo);
+        assert_eq!(mode.lanes(), &[Side::Player]);
+        assert!(matches!(app.world().resource::<NextState<AppState>>(), NextState::Pending(AppState::Playing)));
     }
 
     #[test]

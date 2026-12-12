@@ -33,7 +33,7 @@ pub struct PendingPauseAction(pub Option<PauseAction>);
 pub struct MenuRoot;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub enum MenuAction { Play, Deck, Leaderboard, Settings, Exit, PlayBot, PlayTest, Back }
+pub enum MenuAction { Play, Deck, Leaderboard, Settings, Exit, PlayBot, PlaySolo, PlayTest, Back }
 
 #[derive(Component)]
 pub struct MenuButton(pub MenuAction);
@@ -75,10 +75,11 @@ pub fn spawn_menu(mut commands: Commands) {
                 ("EXIT", MenuAction::Exit, Color::srgb(0.6, 0.2, 0.15)),
             ] { menu_button(p, label, action, col); }
         });
-        // po HRAT: proti botovi, nebo testovaci hriste
+        // po HRAT: proti botovi, sam proti vlnam, nebo testovaci hriste
         p.spawn((list(Display::None), MenuModeList)).with_children(|p| {
             for (label, action, col) in [
                 ("VS BOT", MenuAction::PlayBot, Color::srgb(0.15, 0.6, 0.2)),
+                ("SOLO", MenuAction::PlaySolo, Color::srgb(0.2, 0.45, 0.65)),
                 ("TEST", MenuAction::PlayTest, Color::srgb(0.55, 0.25, 0.6)),
                 ("ZPET", MenuAction::Back, Color::srgb(0.3, 0.3, 0.35)),
             ] { menu_button(p, label, action, col); }
@@ -102,7 +103,7 @@ pub fn despawn_menu(mut commands: Commands, q: Query<Entity, With<MenuRoot>>) {
     for e in q.iter() { commands.entity(e).despawn_recursive(); }
 }
 
-// klepnuti na tlacitko menu: HRAT ukaze vyber rezimu (VS BOT / TEST), BALICEK vyber vezi
+// klepnuti na tlacitko menu: HRAT ukaze vyber rezimu (VS BOT / SOLO / TEST), BALICEK vyber vezi
 pub fn menu_button_system(
     q: Query<(&Interaction, &MenuButton), Changed<Interaction>>,
     mut next: ResMut<NextState<AppState>>,
@@ -120,6 +121,7 @@ pub fn menu_button_system(
             MenuAction::Play => show_modes(true),
             MenuAction::Back => show_modes(false),
             MenuAction::PlayBot => { *mode = crate::resources::GameMode::VsBot; next.set(AppState::Playing); }
+            MenuAction::PlaySolo => { *mode = crate::resources::GameMode::Solo; next.set(AppState::Playing); }
             MenuAction::PlayTest => { *mode = crate::resources::GameMode::Test; next.set(AppState::Playing); }
             MenuAction::Deck => next.set(AppState::DeckSelect),
             _ => println!("Menu: tlacitko zatim bez funkce"),
