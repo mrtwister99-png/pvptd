@@ -118,6 +118,22 @@ pub fn special_slot_display_system(
     }
 }
 
+// lezi bod sveta na symbolu se stredem `center`? (klepnuti i najeti mysi)
+pub fn on_slot(world: Vec2, center: Vec2) -> bool {
+    (world - center).abs().max_element() <= SLOT / 2.0 + 4.0
+}
+
+// napoveda pri najeti na Special budovu: co dava ted a co da dalsi rank
+pub fn special_help(kind: u8, rank: u32) -> String {
+    let mut lines = vec![get_tower_def(kind, 1).name.to_uppercase(), if rank == 0 { "SPECIAL - nepostaveno".to_string() } else { format!("SPECIAL - R{}/{}", rank, SPECIAL_MAX_RANK) }];
+    if rank > 0 { lines.push(crate::special::describe(kind, rank)); }
+    if rank < SPECIAL_MAX_RANK {
+        lines.push(format!("R{}: {}", rank + 1, crate::special::describe(kind, rank + 1)));
+        lines.push(format!("Cena: {} diamant", crate::wave_def::SPECIAL_DIAMOND_COST));
+    }
+    lines.join("\n")
+}
+
 // klepnuti na vlastni symbol: koupit / vylepsit za diamant; kdyz nejde, hlaska proc
 pub fn special_slot_input_system(
     pointer: Res<InputPointer>,
@@ -135,7 +151,7 @@ pub fn special_slot_input_system(
     let (Some(pos), Ok((camera, cam_tf))) = (pointer.pos, camera_q.get_single()) else { return; };
     let Ok(world) = camera.viewport_to_world_2d(cam_tf, pos) else { return; };
     let Some((slot, _)) = q_slots.iter().find(|(s, tf)| {
-        s.side == Side::Player && (world - tf.translation.truncate()).abs().max_element() <= SLOT / 2.0 + 4.0
+        s.side == Side::Player && on_slot(world, tf.translation.truncate())
     }) else { return; };
     buy_and_report(&mut sides, slot.kind, &mut msg, &mut msg_text);
 }
@@ -251,6 +267,15 @@ mod tests {
         assert!(!try_buy_special(&mut sides, Side::Player, CLOCK_GENERATOR), "neni v balicku");
         assert!(try_buy_special(&mut sides, Side::Player, ACCOUNTING_DAEMON));
         assert!(!try_buy_special(&mut sides, Side::Player, ACCOUNTING_DAEMON), "bez diamantu nic");
+    }
+
+    #[test]
+    fn special_help_shows_the_current_and_the_next_rank() {
+        let new = special_help(TONER_BOOSTER, 0);
+        assert!(new.contains("nepostaveno") && new.contains("R1: ") && new.contains("diamant"));
+        let mid = special_help(TONER_BOOSTER, 2);
+        assert!(mid.contains("R2/3") && mid.contains(&crate::special::describe(TONER_BOOSTER, 2)) && mid.contains("R3: "));
+        assert!(!special_help(TONER_BOOSTER, 3).contains("Cena"));
     }
 
     #[test]

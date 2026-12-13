@@ -1,5 +1,8 @@
 
 use bevy::prelude::*;
+use bevy::ecs::system::SystemParam;
+use crate::components::{BuildSpecialButton, BuildTowerButton};
+use crate::special_slots::{on_slot, special_help, SpecialSlot};
 use crate::components::{GoldText, DiamondText, LivesText, WaveText, WaveTimerText, Side, GameOverRoot, GameOverMenuButton, GameOverContinueButton, PauseMenuRoot, PauseOptionsRoot, PauseConfirmRoot, PauseConfirmText, PauseMenuButton, PauseResumeButton, PauseConfirmYesButton, PauseConfirmNoButton};
 use crate::resources::{Sides, WaveCount, RoundState, RoundPhase, WavePaused, MatchOver, GameMode};
 use crate::wave_def::{wave_def, is_boss_wave, LAST_WAVE};
@@ -222,43 +225,97 @@ pub fn pause_menu_system(
     }
 }
 
-// panel se staty vybrane veze; volba stavby je v samostatnem panelu
+// co ukazuje napoveda k vezim
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Help { Special(u8, Side), Choice(u8), Tower }
+
+// napoveda je videt jen kdyz hrac na neco ukazuje, ma vybranou vlastni vez, nebo prave vybira vez ke stavbe
+pub fn pick_help(hovered_special: Option<(u8, Side)>, hovered_choice: Option<u8>, selected_tower: bool, picked: Option<u8>) -> Option<Help> {
+    if let Some((kind, side)) = hovered_special { Some(Help::Special(kind, side)) }
+    else if let Some(kind) = hovered_choice { Some(Help::Choice(kind)) }
+    else if selected_tower { Some(Help::Tower) }
+    else { picked.map(Help::Choice) }
+}
+
+// na co hrac ukazuje: symbol Special budovy pod cilem, nebo tlacitko v nabidce stavby
+#[derive(SystemParam)]
+pub struct HelpPointer<'w, 's> {
+    pointer: Res<'w, crate::resources::InputPointer>,
+    camera: Query<'w, 's, (&'static Camera, &'static GlobalTransform)>,
+    slots: Query<'w, 's, (&'static SpecialSlot, &'static Transform)>,
+    ui: Query<'w, 's, &'static Interaction, With<Button>>,
+    build: Query<'w, 's, (&'static Interaction, &'static BuildTowerButton)>,
+    special: Query<'w, 's, (&'static Interaction, &'static BuildSpecialButton)>,
+}
+
+impl HelpPointer<'_, '_> {
+    fn special(&self) -> Option<(u8, Side)> {
+        if let Some((_, b)) = self.special.iter().find(|(i, _)| **i != Interaction::None) { return Some((b.0, Side::Player)); }
+        if self.ui.iter().any(|i| *i != Interaction::None) { return None; }
+        let (Some(pos), Ok((camera, cam_tf))) = (self.pointer.pos, self.camera.get_single()) else { return None; };
+        let world = camera.viewport_to_world_2d(cam_tf, pos).ok()?;
+        self.slots.iter().find(|(_, tf)| on_slot(world, tf.translation.truncate())).map(|(s, _)| (s.kind, s.side))
+    }
+
+    fn choice(&self) -> Option<u8> {
+        self.build.iter().find(|(i, _)| **i != Interaction::None).map(|(_, b)| b.0)
+    }
+
+    fn choice_pressed(&self) -> bool {
+        self.build.iter().any(|(i, _)| *i == Interaction::Pressed)
+    }
+}
+
+// napoveda: staty vybrane veze, vybirana vez ze stavebni nabidky, nebo Special budova pod ukazatelem
 pub fn tower_info_system(
     selected: Res<crate::resources::SelectedCell>,
     panels: Res<crate::resources::PanelsOpen>,
     held: Res<crate::resources::HeldBuilding>,
     towers: Query<(&crate::components::Tower, Option<&crate::components::TowerMods>)>,
+    sides: Res<Sides>,
     round: Res<RoundState>,
     mode: Res<GameMode>,
+    at: HelpPointer,
+    mut picked_cell: Local<Option<(usize, usize)>>, // policko, pro ktere hrac v nabidce klepl na vez
     mut q_panel: Query<&mut Node, With<crate::components::TowerInfoPanel>>,
     mut q_text: Query<&mut Text, With<crate::components::TowerInfoText>>,
 ) {
     let selected_tower = selected.0.map_or(false, |(r, c)| {
         towers.iter().any(|(t, _)| t.side == Side::Player && t.row == r && t.col == c)
     });
-    // popisek veze se ukaze uz pri kliknuti na nabidku (drzena vez), jeste pred postavenim
-    let held_kind = held.0.filter(|_| !selected_tower);
-    let show = (selected_tower || held_kind.is_some()) && !panels.send;
+    // vyber veze ke stavbe plati jen pro policko, na kterem hrac v nabidce klepl
+    if at.choice_pressed() { *picked_cell = selected.0; }
+    if *picked_cell != selected.0 || selected_tower { *picked_cell = None; }
+    let picked = held.0.filter(|_| picked_cell.is_some());
+    let help = pick_help(at.special(), at.choice(), selected_tower, picked).filter(|_| !panels.send);
     for mut n in q_panel.iter_mut() {
-        let d = if show { Display::Flex } else { Display::None };
+        let d = if help.is_some() { Display::Flex } else { Display::None };
         if n.display != d { n.display = d; }
-        // pri drzene vezi sedi popisek nad nabidkou, aby se s ni neprekryval
-        let bottom = if held_kind.is_some() { Val::Px(if mode.is_test() { 390.0 } else { 250.0 } + crate::constants::SAFE_BOTTOM) } else { Val::Px(96.0 + crate::constants::SAFE_BOTTOM) };
+        // mimo vybranou vez sedi popisek nad nabidkou stavby, aby se s ni neprekryval
+        let bottom = if help == Some(Help::Tower) { 96.0 } else if mode.is_test() { 390.0 } else { 250.0 };
+        let bottom = Val::Px(bottom + crate::constants::SAFE_BOTTOM);
         if n.bottom != bottom { n.bottom = bottom; }
     }
-    if !selected_tower {
-        let Some(kind) = held_kind else { return; };
-        let def = crate::tower_def::get_tower_def(kind, 1);
-        let faction = crate::tower_def::faction_of(kind).map_or("SPECIAL", |f| crate::tower_def::FACTIONS[f]);
-        let mut lines = vec![format!("{} - klikni na policko", def.name.to_uppercase()), format!("{} / {}", faction, crate::special::role(kind))];
-        lines.push(if crate::constants::is_special_tower(kind) { "Cena: 1 diamant (klepni na symbol pod cilem)".to_string() } else { format!("Cena: {}G", def.gold) });
-        if crate::special::shoots(kind) { lines.push(format!("Poskozeni: {:.0}   Utoku: {:.2}/s", def.dmg_min, 1.0 / def.interval.max(0.1))); }
-        if def.range > 0.0 { lines.push(format!("Dosah: {:.1} pol.", def.range / crate::constants::CELL)); }
-        let special = crate::special::describe(kind, 1);
-        if !special.is_empty() { lines.push(special); }
-        if crate::special::shoots(kind) { lines.push(format!("Typ: {:?}", crate::wave_def::tower_dmg_type(kind))); }
-        lines.push("Esc = zrusit vyber".to_string());
-        let s = lines.join("\n");
+    let text = match help {
+        None => return,
+        Some(Help::Tower) => None,
+        Some(Help::Special(kind, side)) => {
+            let rank = crate::special::special_index(kind).map_or(0, |i| sides.get(side).special_ranks[i]);
+            Some(special_help(kind, rank))
+        }
+        Some(Help::Choice(kind)) => {
+            let def = crate::tower_def::get_tower_def(kind, 1);
+            let faction = crate::tower_def::faction_of(kind).map_or("SPECIAL", |f| crate::tower_def::FACTIONS[f]);
+            let mut lines = vec![def.name.to_uppercase(), format!("{} / {}", faction, crate::special::role(kind)), format!("Cena: {}G", def.gold)];
+            if crate::special::shoots(kind) { lines.push(format!("Poskozeni: {:.0}   Utoku: {:.2}/s", def.dmg_min, 1.0 / def.interval.max(0.1))); }
+            if def.range > 0.0 { lines.push(format!("Dosah: {:.1} pol.", def.range / crate::constants::CELL)); }
+            let special = crate::special::describe(kind, 1);
+            if !special.is_empty() { lines.push(special); }
+            if crate::special::shoots(kind) { lines.push(format!("Typ: {:?}", crate::wave_def::tower_dmg_type(kind))); }
+            Some(lines.join("\n"))
+        }
+    };
+    if let Some(s) = text {
         for mut t in q_text.iter_mut() { if t.0 != s { t.0 = s.clone(); } }
         return;
     }
@@ -286,21 +343,26 @@ pub fn tower_info_system(
             lines.join("
 ")
         }
-        None => {
-            "VYBER VEZ Z NABIDKY".to_string()
-        }
+        None => return,
     };
     // napoveda pro klavesnici
-    let s = if towers.iter().any(|(t, _)| t.side == Side::Player && t.row == r && t.col == c) {
-        format!("{}\n\nEnter = vylepsit, S = prodat", s)
-    } else {
-        format!("{}\n\nEnter = postavit", s)
-    };
+    let s = format!("{}\n\nEnter = vylepsit, S = prodat", s);
     for mut t in q_text.iter_mut() { if t.0 != s { t.0 = s.clone(); } }
 }
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn help_shows_only_while_pointing_at_or_choosing_a_tower() {
+        use super::{pick_help, Help};
+        use crate::components::Side;
+        assert_eq!(pick_help(None, None, false, None), None);
+        assert_eq!(pick_help(None, None, true, None), Some(Help::Tower));
+        assert_eq!(pick_help(None, None, false, Some(7)), Some(Help::Choice(7)));
+        assert_eq!(pick_help(None, Some(8), false, Some(7)), Some(Help::Choice(8)));
+        assert_eq!(pick_help(Some((31, Side::Player)), None, true, None), Some(Help::Special(31, Side::Player)));
+    }
+
     use super::*;
 
     #[test]
