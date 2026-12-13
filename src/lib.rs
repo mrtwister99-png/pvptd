@@ -98,6 +98,7 @@ pub fn main() {
             special_slots::special_slot_input_system.after(pointer_system),
             special_slots::special_slot_display_system,
         ).run_if(in_state(AppState::Playing)))
+        .add_systems(Update, (special_slots::build_special_input_system, special_slots::build_special_display_system).run_if(in_state(AppState::Playing)))
         .add_systems(Update, (freeze_system, build_choice_input_system, build_choice_display_system).run_if(in_state(AppState::Playing)))
         .add_systems(Update, (
             tower_shoot,
@@ -145,7 +146,7 @@ pub fn main() {
             opponent_hp_system,
             keyboard_cursor_system,
         ).run_if(in_state(AppState::Playing)))
-        .add_systems(Update, pause_menu_system.run_if(in_state(AppState::Playing)))
+        .add_systems(Update, (pause_menu_system, game_over_continue_system).run_if(in_state(AppState::Playing)))
         .add_systems(Update, test_mode_system.run_if(in_state(AppState::Playing)).run_if(in_test_mode))
         .run();
 }
@@ -353,7 +354,15 @@ fn setup(
     // balicky: hrac ma svuj z menu, bot si nahodne vybere 5 ze vsech vezi
     // TEST: k dispozici vsechny veze a neomezene penize
     let test = mode.is_test();
-    let player_deck: Vec<u8> = if test { constants::ALL_TOWERS.iter().map(|t| t.0).collect() } else { deck.0.clone() };
+    // poradi v nabidce stavby: damage, DoT, slow; v TESTu navic po frakcich (kazda frakce = jeden radek), Special na konci
+    let player_deck: Vec<u8> = if test {
+        let all: Vec<u8> = constants::ALL_TOWERS.iter().map(|t| t.0).collect();
+        let mut by_role = deck::sorted_by_role(&all);
+        by_role.sort_by_key(|&k| tower_def::faction_of(k).unwrap_or(usize::MAX)); // stabilni: uvnitr frakce zustane poradi roli
+        by_role
+    } else {
+        deck::sorted_by_role(&deck.0)
+    };
     {
         let st = sides.get_mut(Side::Player);
         st.deck = player_deck.clone();
@@ -634,7 +643,7 @@ fn setup(
             ..default()
         }, PauseOptionsRoot)).with_children(|options| {
             for (label, action, color) in [
-                ("POKRAČOVAT", None, Color::srgb(0.15, 0.55, 0.25)),
+                ("POKRACOVAT", None, Color::srgb(0.15, 0.55, 0.25)),
                 ("RESTART", Some(PauseAction::Restart), Color::srgb(0.55, 0.35, 0.12)),
                 ("MENU", Some(PauseAction::Menu), Color::srgb(0.25, 0.35, 0.55)),
                 ("KONEC", Some(PauseAction::Exit), Color::srgb(0.6, 0.2, 0.15)),
@@ -695,11 +704,12 @@ fn setup(
         p.spawn((Text::new(""), TextFont { font_size: 11.0, ..default() }, TextColor(Color::WHITE), TowerInfoText));
     });
 
-    // nabidka vezi k postaveni: jen Basic veze z balicku hrace (Special budovy se kupuji za diamant
-    // klepnutim na jejich symbol pod cilem, viz special_slots.rs). V TEST rezimu 30 Basic, radky po 9.
+    // nabidka vezi k postaveni: Basic veze z balicku hrace a za nimi jeho Special budovy (skryte do prvniho
+    // diamantu, pak uz zustanou; viz special_slots.rs). V TEST rezimu radky po 6 (jedna frakce na radek).
     let basic_kinds: Vec<u8> = player_deck.iter().copied().filter(|k| !constants::is_special_tower(*k)).collect();
-    let per_row = if test { 9 } else { 5 };
-    let panel_w = per_row as f32 * 44.0 + (per_row as f32 - 1.0) * 6.0 + 12.0;
+    let special_kinds = special_slots::deck_specials(&player_deck);
+    let per_row = if test { 6 } else { basic_kinds.len().max(1) };
+    let panel_w = special_slots::build_panel_width(per_row);
     commands.spawn((
         Node {
             position_type: PositionType::Absolute,
@@ -736,6 +746,17 @@ fn setup(
                         BuildTowerButton(kind),
                     )).with_children(|button| {
                         shapes::spawn_shape_icon(button, &shape_images, kind, 38.0, components::BuildTowerShape(kind));
+                    });
+                }
+                for &kind in special_kinds.iter() {
+                    row.spawn((
+                        Button,
+                        Node { width: Val::Px(44.0), height: Val::Px(40.0), flex_direction: FlexDirection::Column, justify_content: JustifyContent::Center, align_items: AlignItems::Center, display: Display::None, ..default() },
+                        BackgroundColor(Color::srgb(0.14, 0.14, 0.16)),
+                        components::BuildSpecialButton(kind),
+                    )).with_children(|button| {
+                        shapes::spawn_shape_icon(button, &shape_images, kind, 28.0, components::BuildSpecialShape(kind));
+                        button.spawn((Text::new(""), TextFont { font_size: 9.0, ..default() }, TextColor(Color::WHITE), components::BuildSpecialRank(kind)));
                     });
                 }
             });

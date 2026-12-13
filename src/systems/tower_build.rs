@@ -30,6 +30,40 @@ mod tests {
     use super::*;
     use crate::resources::Sides;
 
+    #[test]
+    fn dragging_with_the_right_button_pans_the_camera_up_and_down() {
+        let mut app = App::new();
+        app.add_event::<bevy::input::mouse::MouseWheel>()
+            .init_resource::<Touches>()
+            .init_resource::<ButtonInput<KeyCode>>()
+            .init_resource::<ButtonInput<MouseButton>>()
+            .init_resource::<PanelsOpen>()
+            .init_resource::<crate::utils::TouchMoves>()
+            .init_resource::<SafeInsets>()
+            .insert_resource(ViewSide(Side::Player))
+            .add_systems(Update, camera_gesture_system);
+        let mut window = Window { resolution: Vec2::new(1280.0, 800.0).into(), ..default() };
+        window.set_cursor_position(Some(Vec2::new(600.0, 400.0)));
+        let window = app.world_mut().spawn(window).id();
+        let cam = app.world_mut().spawn((Camera2d, Transform::from_xyz(0.0, CAM_BASE_Y, 0.0))).id();
+        let y = |app: &App| app.world().get::<Transform>(cam).unwrap().translation.y;
+        let move_to = |app: &mut App, cursor_y: f32| {
+            app.world_mut().get_mut::<Window>(window).unwrap().set_cursor_position(Some(Vec2::new(600.0, cursor_y)));
+            app.update();
+        };
+
+        move_to(&mut app, 400.0);
+        move_to(&mut app, 450.0); // bez tlacitka se nic nedeje
+        assert_eq!(y(&app), CAM_BASE_Y);
+
+        app.world_mut().resource_mut::<ButtonInput<MouseButton>>().press(MouseButton::Right);
+        move_to(&mut app, 450.0);
+        move_to(&mut app, 550.0); // mys dolu = obsah dolu = kamera nahoru
+        assert_eq!(y(&app), CAM_BASE_Y + 100.0);
+        move_to(&mut app, 500.0);
+        assert_eq!(y(&app), CAM_BASE_Y + 50.0);
+    }
+
     #[derive(Resource, Default)]
     struct BuildAttempt(Option<bool>);
 
@@ -616,7 +650,7 @@ pub fn send_panel_scroll_system(
 }
 
 // === KAMERA: zoom stipnutim dvou prstu, posun nahoru/dolu tahem jednoho prstu ===
-// PC test: Ctrl + kolecko = zoom, Shift + kolecko = posun nahoru/dolu
+// PC: tah s drzenym pravym tlacitkem = posun nahoru/dolu; Ctrl + kolecko = zoom, Shift + kolecko = posun nahoru/dolu
 const CAM_ZOOM_MIN: f32 = 0.5;    // scale kamery: mensi = vic priblizeno
 const CAM_ZOOM_MAX: f32 = 1.6;    // vetsi = oddaleno (vidi se i pas nad lajnou)
 const CAM_PAN_SLACK: f32 = 180.0; // o kolik se da vyjet za okraj lajny (dole jsou pod cilem symboly Special budov)
@@ -636,6 +670,8 @@ pub fn camera_gesture_system(
     insets: Res<SafeInsets>,           // okraje systemovych list
     mut last_extra: Local<f32>,        // posledni posun kamery podle okraju
     view: Res<ViewSide>,               // na kterou lajnu se divame
+    mouse: Res<ButtonInput<MouseButton>>,
+    mut last_cursor_y: Local<Option<f32>>, // kurzor v minulem snimku pri drzenem pravem tlacitku
 ) {
     let Ok(mut tf) = cam.get_single_mut() else { return; };
     // lajna se vycentruje do bezpecne oblasti: kdyz se zmeni okraje, kamera se posune o rozdil
@@ -668,6 +704,11 @@ pub fn camera_gesture_system(
         }
         _ => { *last_dist = None; }
     }
+    // PC: prave tlacitko drzene a tah mysi = posun (obsah jede s mysi stejne jako s prstem)
+    let cursor_y = windows.get_single().ok().and_then(|w| w.cursor_position()).map(|c| c.y);
+    let held_y = cursor_y.filter(|_| mouse.pressed(MouseButton::Right));
+    if let (Some(now), Some(prev)) = (held_y, *last_cursor_y) { dy += (now - prev) * scale; }
+    *last_cursor_y = held_y;
     // PC: kolecko s modifikatorem
     let ctrl = keys.pressed(KeyCode::ControlLeft) || keys.pressed(KeyCode::ControlRight);
     let shift = keys.pressed(KeyCode::ShiftLeft) || keys.pressed(KeyCode::ShiftRight);

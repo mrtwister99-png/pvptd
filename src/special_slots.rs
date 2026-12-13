@@ -1,9 +1,10 @@
 // SPECIAL BUDOVY: nestavi se na mapu. Za kazdy diamant (boss) hrac koupi Special budovu z balicku (R1)
 // nebo ji vylepsi o rank (R2, R3). Stoji jen 1 diamant, zadny gold. Postavene budovy jsou videt jako
 // symboly pod cilovou carou lajny (u hrace i u bota). Klepnuti na symbol = koupit / vylepsit.
+// Od prvniho diamantu jsou navic v nabidce stavby za Basic vezemi a zustanou tam do konce zapasu.
 // 6 bossu = 6 diamantu = presne obe Special budovy na R3; diamant navic se meni na 400 goldu (award_boss_diamond).
 use bevy::prelude::*;
-use crate::components::{GuardianMsg, GuardianMsgText, Side};
+use crate::components::{BuildSpecialButton, BuildSpecialRank, BuildSpecialShape, BuildTowerPanel, GuardianMsg, GuardianMsgText, Side};
 use crate::constants::{is_special_tower, tower_tag, LANE_H, LANE_Y};
 use crate::resources::{InputPointer, MatchOver, Sides, ViewSide};
 use crate::tower_def::get_tower_def;
@@ -95,7 +96,7 @@ pub fn special_slot_display_system(
     // novy diamant (boss): rict hraci, kde ho utratit
     let diamonds = sides.get(Side::Player).diamonds;
     if diamonds > *last_diamonds && !mode.is_test() {
-        for mut t in msg_text.iter_mut() { t.0 = "Mas diamant! Klepni na Special budovu pod cilem (sjed dolu)".to_string(); }
+        for mut t in msg_text.iter_mut() { t.0 = "Mas diamant! Special budovy jsou v nabidce stavby za vezemi".to_string(); }
         for (mut m, mut vis) in msg.iter_mut() { m.timer = Timer::from_seconds(4.0, TimerMode::Once); *vis = Visibility::Visible; }
     }
     *last_diamonds = diamonds;
@@ -136,10 +137,14 @@ pub fn special_slot_input_system(
     let Some((slot, _)) = q_slots.iter().find(|(s, tf)| {
         s.side == Side::Player && (world - tf.translation.truncate()).abs().max_element() <= SLOT / 2.0 + 4.0
     }) else { return; };
-    let kind = slot.kind;
+    buy_and_report(&mut sides, slot.kind, &mut msg, &mut msg_text);
+}
+
+// koupit / vylepsit Special budovu hrace a ukazat vysledek (nebo proc to nejde)
+fn buy_and_report(sides: &mut Sides, kind: u8, msg: &mut Query<(&mut GuardianMsg, &mut Visibility)>, msg_text: &mut Query<&mut Text, With<GuardianMsgText>>) {
     let name = get_tower_def(kind, 1).name;
     let rank = crate::special::special_index(kind).map_or(0, |i| sides.get(Side::Player).special_ranks[i]);
-    let text = if try_buy_special(&mut sides, Side::Player, kind) {
+    let text = if try_buy_special(sides, Side::Player, kind) {
         let r = rank + 1;
         format!("{} R{}: {}", name, r, crate::special::describe(kind, r))
     } else if rank >= SPECIAL_MAX_RANK {
@@ -151,6 +156,71 @@ pub fn special_slot_input_system(
     for (mut m, mut vis) in msg.iter_mut() {
         m.timer = Timer::from_seconds(3.0, TimerMode::Once);
         *vis = Visibility::Visible;
+    }
+}
+
+// sirka nabidky stavby pro dany pocet tlacitek v radku (tlacitko 44, mezera 6, okraj 6)
+pub fn build_panel_width(per_row: usize) -> f32 {
+    per_row as f32 * 44.0 + per_row.saturating_sub(1) as f32 * 6.0 + 12.0
+}
+
+// uz hrac nekdy dostal diamant? (bud ho porad ma, nebo za nej neco koupil)
+pub fn specials_unlocked(sides: &Sides, side: Side) -> bool {
+    let st = sides.get(side);
+    st.diamonds > 0 || st.special_ranks.iter().any(|&r| r > 0)
+}
+
+pub fn build_special_input_system(
+    q: Query<(&Interaction, &BuildSpecialButton), Changed<Interaction>>,
+    view: Res<ViewSide>,
+    over: Res<MatchOver>,
+    mut sides: ResMut<Sides>,
+    mut msg: Query<(&mut GuardianMsg, &mut Visibility)>,
+    mut msg_text: Query<&mut Text, With<GuardianMsgText>>,
+) {
+    if view.0 != Side::Player || over.0.is_some() { return; }
+    for (interaction, button) in &q {
+        if *interaction == Interaction::Pressed { buy_and_report(&mut sides, button.0, &mut msg, &mut msg_text); }
+    }
+}
+
+// Special tlacitka v nabidce stavby: po prvnim diamantu viditelna, zluta = jde koupit, pod hvezdou rank
+pub fn build_special_display_system(
+    sides: Res<Sides>,
+    mode: Res<crate::resources::GameMode>,
+    mut buttons: Query<(&BuildSpecialButton, &mut Node, &mut BackgroundColor), Without<BuildTowerPanel>>,
+    mut icons: Query<(&BuildSpecialShape, &mut ImageNode)>,
+    mut ranks: Query<(&BuildSpecialRank, &mut Text)>,
+    mut panel: Query<&mut Node, With<BuildTowerPanel>>,
+) {
+    let unlocked = specials_unlocked(&sides, Side::Player);
+    let rank_of = |kind: u8| crate::special::special_index(kind).map_or(0, |i| sides.get(Side::Player).special_ranks[i]);
+    let mut count = 0;
+    for (button, mut node, mut bg) in &mut buttons {
+        count += 1;
+        let display = if unlocked { Display::Flex } else { Display::None };
+        if node.display != display { node.display = display; }
+        let color = if can_buy_special(&sides, Side::Player, button.0) { Color::srgb(0.55, 0.43, 0.12) } else { Color::srgb(0.14, 0.14, 0.16) };
+        if bg.0 != color { bg.0 = color; }
+    }
+    for (icon, mut img) in &mut icons {
+        let lit = rank_of(icon.0) > 0 || can_buy_special(&sides, Side::Player, icon.0);
+        let color = if lit { get_tower_def(icon.0, 1).color } else { EMPTY };
+        if img.color != color { img.color = color; }
+    }
+    for (label, mut text) in &mut ranks {
+        let s = match rank_of(label.0) { 0 => "1 dia".to_string(), r => format!("R{}", r) };
+        if text.0 != s { text.0 = s; }
+    }
+    // jeden radek: rozsirit o Special tlacitka (v TESTu je sirka pevna a Special jsou na vlastnim radku)
+    if mode.is_test() { return; }
+    let basic = sides.get(Side::Player).deck.len().saturating_sub(count);
+    let width = build_panel_width(basic.max(1) + if unlocked { count } else { 0 });
+    for mut node in &mut panel {
+        if node.width != Val::Px(width) {
+            node.width = Val::Px(width);
+            node.margin.left = Val::Px(-width / 2.0);
+        }
     }
 }
 
@@ -181,6 +251,17 @@ mod tests {
         assert!(!try_buy_special(&mut sides, Side::Player, CLOCK_GENERATOR), "neni v balicku");
         assert!(try_buy_special(&mut sides, Side::Player, ACCOUNTING_DAEMON));
         assert!(!try_buy_special(&mut sides, Side::Player, ACCOUNTING_DAEMON), "bez diamantu nic");
+    }
+
+    #[test]
+    fn specials_stay_in_the_build_menu_after_the_diamond_is_spent() {
+        let mut sides = sides_with(vec![7, 8, 9, 10, ACCOUNTING_DAEMON, TONER_BOOSTER], 0);
+        assert!(!specials_unlocked(&sides, Side::Player));
+        sides.get_mut(Side::Player).diamonds = 1;
+        assert!(specials_unlocked(&sides, Side::Player));
+        assert!(try_buy_special(&mut sides, Side::Player, TONER_BOOSTER));
+        assert_eq!(sides.get(Side::Player).diamonds, 0);
+        assert!(specials_unlocked(&sides, Side::Player));
     }
 
     #[test]

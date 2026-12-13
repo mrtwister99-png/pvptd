@@ -1,6 +1,6 @@
 
 use bevy::prelude::*;
-use crate::components::{GoldText, DiamondText, LivesText, WaveText, WaveTimerText, Side, GameOverRoot, GameOverMenuButton, PauseMenuRoot, PauseOptionsRoot, PauseConfirmRoot, PauseConfirmText, PauseMenuButton, PauseResumeButton, PauseConfirmYesButton, PauseConfirmNoButton};
+use crate::components::{GoldText, DiamondText, LivesText, WaveText, WaveTimerText, Side, GameOverRoot, GameOverMenuButton, GameOverContinueButton, PauseMenuRoot, PauseOptionsRoot, PauseConfirmRoot, PauseConfirmText, PauseMenuButton, PauseResumeButton, PauseConfirmYesButton, PauseConfirmNoButton};
 use crate::resources::{Sides, WaveCount, RoundState, RoundPhase, WavePaused, MatchOver, GameMode};
 use crate::wave_def::{wave_def, is_boss_wave, LAST_WAVE};
 use crate::menu::{AppState, PendingPauseAction, PauseAction, PauseOutcome, resolve_pause_confirmation};
@@ -112,6 +112,17 @@ pub fn game_over_system(
     )).with_children(|p| {
         p.spawn((Text::new(title), TextFont { font_size: 48.0, ..default() }, TextColor(color)));
         p.spawn((Text::new(score), TextFont { font_size: 18.0, ..default() }, TextColor(Color::WHITE)));
+        // SOLO po prohre: hrat dal s plnymi zivoty
+        if *mode == GameMode::Solo && winner != Side::Player {
+            p.spawn((
+                Button,
+                Node { width: Val::Px(180.0), height: Val::Px(56.0), justify_content: JustifyContent::Center, align_items: AlignItems::Center, ..default() },
+                BackgroundColor(Color::srgb(0.15, 0.55, 0.25)),
+                GameOverContinueButton,
+            )).with_children(|pp| {
+                pp.spawn((Text::new("POKRACOVAT"), TextFont { font_size: 20.0, ..default() }, TextColor(Color::WHITE)));
+            });
+        }
         p.spawn((
             Button,
             Node { width: Val::Px(180.0), height: Val::Px(56.0), justify_content: JustifyContent::Center, align_items: AlignItems::Center, ..default() },
@@ -121,6 +132,23 @@ pub fn game_over_system(
             pp.spawn((Text::new("MENU"), TextFont { font_size: 20.0, ..default() }, TextColor(Color::WHITE)));
         });
     });
+}
+
+// POKRACOVAT (SOLO): zapas bezi dal tam, kde skoncil (vlna, veze, gold i creepove zustavaji), zivoty se doplni
+pub fn game_over_continue_system(
+    mut commands: Commands,
+    q: Query<&Interaction, (Changed<Interaction>, With<GameOverContinueButton>)>,
+    mut over: ResMut<MatchOver>,
+    mut paused: ResMut<WavePaused>,
+    mut sides: ResMut<Sides>,
+    q_root: Query<Entity, With<GameOverRoot>>,
+) {
+    if !q.iter().any(|i| *i == Interaction::Pressed) { return; }
+    over.0 = None;
+    paused.0 = false;
+    sides.get_mut(Side::Player).lives = crate::constants::START_LIVES;
+    for e in q_root.iter() { commands.entity(e).despawn_recursive(); }
+    println!("SOLO: pokracovani po prohre, zivoty {}", crate::constants::START_LIVES);
 }
 
 pub fn game_over_button_system(
@@ -201,6 +229,7 @@ pub fn tower_info_system(
     held: Res<crate::resources::HeldBuilding>,
     towers: Query<(&crate::components::Tower, Option<&crate::components::TowerMods>)>,
     round: Res<RoundState>,
+    mode: Res<GameMode>,
     mut q_panel: Query<&mut Node, With<crate::components::TowerInfoPanel>>,
     mut q_text: Query<&mut Text, With<crate::components::TowerInfoText>>,
 ) {
@@ -214,7 +243,7 @@ pub fn tower_info_system(
         let d = if show { Display::Flex } else { Display::None };
         if n.display != d { n.display = d; }
         // pri drzene vezi sedi popisek nad nabidkou, aby se s ni neprekryval
-        let bottom = if held_kind.is_some() { Val::Px(250.0 + crate::constants::SAFE_BOTTOM) } else { Val::Px(96.0 + crate::constants::SAFE_BOTTOM) };
+        let bottom = if held_kind.is_some() { Val::Px(if mode.is_test() { 390.0 } else { 250.0 } + crate::constants::SAFE_BOTTOM) } else { Val::Px(96.0 + crate::constants::SAFE_BOTTOM) };
         if n.bottom != bottom { n.bottom = bottom; }
     }
     if !selected_tower {
@@ -268,4 +297,30 @@ pub fn tower_info_system(
         format!("{}\n\nEnter = postavit", s)
     };
     for mut t in q_text.iter_mut() { if t.0 != s { t.0 = s.clone(); } }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn continue_after_a_solo_loss_refills_lives_and_resumes_the_match() {
+        let mut app = App::new();
+        app.insert_resource(MatchOver(Some(Side::Bot)))
+            .insert_resource(WavePaused(true))
+            .insert_resource(Sides::default())
+            .add_systems(Update, game_over_continue_system);
+        app.world_mut().resource_mut::<Sides>().get_mut(Side::Player).lives = 0;
+        app.world_mut().resource_mut::<Sides>().get_mut(Side::Player).gold = 7;
+        let overlay = app.world_mut().spawn(GameOverRoot).id();
+        app.world_mut().spawn((Interaction::Pressed, GameOverContinueButton));
+
+        app.update();
+
+        assert_eq!(app.world().resource::<MatchOver>().0, None);
+        assert!(!app.world().resource::<WavePaused>().0);
+        let player = app.world().resource::<Sides>().get(Side::Player);
+        assert_eq!((player.lives, player.gold), (crate::constants::START_LIVES, 7));
+        assert!(app.world().get_entity(overlay).is_err());
+    }
 }

@@ -150,6 +150,10 @@ pub struct Bullet {
 #[derive(Component)] pub struct BuildTowerPanel;
 #[derive(Component)] pub struct BuildTowerButton(pub u8);
 #[derive(Component)] pub struct BuildTowerShape(pub u8); // tvar veze uvnitr tlacitka nabidky stavby
+// Special budovy v nabidce stavby (objevi se po prvnim diamantu)
+#[derive(Component)] pub struct BuildSpecialButton(pub u8);
+#[derive(Component)] pub struct BuildSpecialShape(pub u8);
+#[derive(Component)] pub struct BuildSpecialRank(pub u8);
 
 // UPGRADE / PRODAT: popisky tlacitek a probihajici prodej veze
 #[derive(Component)] pub struct UpgradeLabel;
@@ -199,6 +203,7 @@ pub struct Bullet {
 // obrazovka konce zapasu (VYHRA / PROHRA) a tlacitko zpet do menu
 #[derive(Component)] pub struct GameOverRoot;
 #[derive(Component)] pub struct GameOverMenuButton;
+#[derive(Component)] pub struct GameOverContinueButton; // jen SOLO po prohre
 
 // lecici jednotka (Priest): kazdych 0.5 s doplni HP creepum v radiu (data z wave_def::heal_for)
 #[derive(Component)] pub struct Heal { pub radius: f32, pub hps: f32, pub tick: Timer }

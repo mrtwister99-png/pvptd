@@ -40,6 +40,22 @@ pub fn tab_kinds(tab: usize) -> Vec<u8> {
     kinds
 }
 
+// poradi roli ve hre: damage veze, DoT, slow, power-up, Special
+fn role_order(kind: u8) -> u8 {
+    if crate::constants::is_special_tower(kind) { 4 }
+    else if crate::special::is_support(kind) { 3 }
+    else if crate::shapes::is_slow_slot(kind) { 2 }
+    else if crate::shapes::is_dot_slot(kind) { 1 }
+    else { 0 }
+}
+
+// balicek serazeny podle roli, at je nabidka stavby vzdy stejna bez ohledu na poradi vyberu
+pub fn sorted_by_role(deck: &[u8]) -> Vec<u8> {
+    let mut kinds = deck.to_vec();
+    kinds.sort_by_key(|&k| (role_order(k), k));
+    kinds
+}
+
 fn tab_title(tab: usize) -> &'static str {
     crate::tower_def::FACTIONS.get(tab).copied().unwrap_or("SPECIAL")
 }
@@ -253,7 +269,7 @@ pub fn deck_display_system(
         border.0 = if has { Color::WHITE } else { Color::NONE };
         bg.0 = tab_color(t.0, t.0 == tab.0);
     }
-    let names: Vec<String> = deck.0.iter().map(|&k| get_tower_def(k, 1).name.to_uppercase()).collect();
+    let names: Vec<String> = sorted_by_role(&deck.0).iter().map(|&k| get_tower_def(k, 1).name.to_uppercase()).collect();
     let chosen = if names.is_empty() { "Balicek je prazdny".to_string() } else { format!("V balicku: {}", names.join(", ")) };
     for mut t in q_chosen.iter_mut() { if t.0 != chosen { t.0 = chosen.clone(); } }
     let (basic, special) = deck_counts(&deck.0);
@@ -287,6 +303,13 @@ mod tests {
         assert_eq!(tab_kinds(5).len(), 5);
         all.sort_unstable();
         assert_eq!(all, (1..=35).collect::<Vec<u8>>());
+    }
+
+    #[test]
+    fn the_deck_is_ordered_damage_then_dot_then_slow_whatever_the_pick_order() {
+        // Hourglass (slow), Toner Booster, Print Queue (DoT), This PC (damage), Accounting Daemon, Document.txt (damage)
+        assert_eq!(sorted_by_role(&[10, 32, 11, 8, 31, 7]), vec![7, 8, 11, 10, 31, 32]);
+        assert_eq!(sorted_by_role(&[6, 4, 5, 3]), vec![3, 5, 4, 6]);
     }
 
     #[test]

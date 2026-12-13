@@ -12,5 +12,5 @@ pub use tower_combat::{tower_shoot, move_bullets, bullet_hit, setup_bullet_pool,
 pub use creep::{round_system, move_creeps_maze, freeze_system, update_outline, update_hp_display, update_hp_bar, despawn_dead_and_count, setup_creep_assets, send_unit_system, income_system, enrage_system, enrage_flash_system, heal_system, HealRingPool, setup_heal_ring_pool, heal_ring_update_system, aura_system, shoot_back_system, tower_slow_system, shimmer_system, pepa_system, shield_system, regen_system, speed_aura_system, random_speed_system, boss_system, cheat_button_system, tower_aura_system, test_mode_system};
 pub use debuff::{update_debuffs, update_damage_numbers, setup_damage_pool};
 pub use effects::{ParticlePool, BoltPool, setup_particle_pool, setup_bolt_pool, particle_spawn_system, particle_update_system, bolt_update_system, ignite_visual_system};
-pub use ui::{update_ui, update_wave_timer, game_over_system, game_over_button_system, pause_menu_system, tower_info_system, opponent_hp_system};
+pub use ui::{update_ui, update_wave_timer, game_over_system, game_over_button_system, game_over_continue_system, pause_menu_system, tower_info_system, opponent_hp_system};
 pub use bot::bot_system;
