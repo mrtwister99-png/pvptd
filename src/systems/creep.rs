@@ -422,7 +422,7 @@ pub fn boss_system(
                     // privola maleho Kopirovaciho Bota (20 % HP maleho creepa vlny)
                     let small = wave_def(wave.0.max(1)).small.2 * gdd::map_hp_scale();
                     let pos = tf.translation.truncate() + Vec2::new(0.0, 20.0);
-                    spawn_creep(&mut commands, &assets, &mut meshes, &mut materials, &asset_server, side, CreepSpec { ctype: CreepType::KopirBot, role: CreepRole::Small, boss: None, hp: small * gdd::KOPIR_COPY_HP, leak: gdd::LEAK_SMALL, kill_gold: 1, sent: false, copy: true, pos, speed_bonus: 0.0 });
+                    spawn_creep(&mut commands, &assets, &mut meshes, &mut materials, &asset_server, side, CreepSpec { ctype: CreepType::KopirBot, role: CreepRole::Small, boss: None, hp: small * gdd::KOPIR_COPY_HP, leak: gdd::LEAK_SMALL, kill_gold: gdd::COPY_KILL_GOLD, sent: false, copy: true, pos, speed_bonus: 0.0 });
                 } else if phase == 2 {
                     let add = max_hp.0 * gdd::MAMA_SHIELD.1;
                     match shield {
@@ -583,7 +583,7 @@ pub fn despawn_dead_and_count(
             if copies {
                 for i in 0..gdd::KOPIR_COPIES {
                     let off = Vec2::new(if i == 0 { -8.0 } else { 8.0 }, 4.0);
-                    spawn_creep(&mut commands, &assets, &mut meshes, &mut materials, &asset_server, side, CreepSpec { ctype: CreepType::KopirBot, role: CreepRole::Small, boss: None, hp: max_hp.0 * gdd::KOPIR_COPY_HP, leak: gdd::LEAK_SMALL, kill_gold: if sent { 0 } else { 1 }, sent, copy: true, pos: pos + off, speed_bonus: 0.0 });
+                    spawn_creep(&mut commands, &assets, &mut meshes, &mut materials, &asset_server, side, CreepSpec { ctype: CreepType::KopirBot, role: CreepRole::Small, boss: None, hp: max_hp.0 * gdd::KOPIR_COPY_HP, leak: gdd::LEAK_SMALL, kill_gold: if sent { 0 } else { gdd::COPY_KILL_GOLD }, sent, copy: true, pos: pos + off, speed_bonus: 0.0 });
                 }
             }
             // gold dostane ten, na ci lajne creep padl; poslane jednotky gold nedavaji

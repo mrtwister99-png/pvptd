@@ -49,7 +49,7 @@ pub struct Creep {
     pub base_radius: f32,
     pub speed_mul: f32, // nasobek rychlosti chuze (1.0 = bezna)
     pub leak_cost: u32, // kolik zivotu stoji, kdyz projde (GDD: maly 1, velky 2, boss 3; poslane jednotky podle tabulky)
-    pub kill_gold: i32, // gold za zabiti (GDD 4.1: 2-4 podle typu, boss 150, poslane jednotky 0)
+    pub kill_gold: i32, // gold za zabiti (5-7 podle typu, kopie 4, boss 150, poslane jednotky 0)
 }
 
 // === CREEPOVE PODLE GDD (data v wave_def.rs) ===

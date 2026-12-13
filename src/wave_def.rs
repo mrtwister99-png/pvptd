@@ -25,7 +25,7 @@ pub struct CreepTypeDef {
     pub armored: bool,       // fyzicke 75 %, pruzarne a magicke 125 %
     pub fast: bool,          // fyzicke 125 %
     pub magic_resist: bool,  // magicke 75 %
-    pub kill_gold: i32,      // GDD 4.1: 2 az 4 podle typu
+    pub kill_gold: i32,      // podle typu 5 az 7 (GDD 4.1 ma 2 az 4, zvyseno o 3)
     pub image: &'static str,
 }
 
@@ -33,17 +33,17 @@ pub fn creep_def(t: CreepType) -> CreepTypeDef {
     use CreepType::*;
     let d = |name, speed, armored, fast, magic_resist, kill_gold, _color: Color, image| CreepTypeDef { name, speed, armored, fast, magic_resist, kill_gold, image };
     match t {
-        Wojak => d("Guest User", 1.0, false, false, false, 2, Color::srgb(0.85, 0.8, 0.7), "creeps/creep1.png"),
-        Zoomer => d("Energy Drink Speedrunner", 1.55, false, true, false, 2, Color::srgb(0.3, 0.9, 0.9), "creeps/creep6.png"),
-        Zombi => d("Unkillable Process", 0.6, false, false, false, 4, Color::srgb(0.4, 0.7, 0.3), "creeps/creep10.png"),
-        Karen => d("Complaint Attached", 0.85, true, false, false, 3, Color::srgb(0.95, 0.6, 0.75), "creeps/creep3.png"),
-        WifiUpir => d("AFK Regenerator", 0.95, false, false, false, 3, Color::srgb(0.55, 0.3, 0.8), "creeps/creep14.png"),
-        Influencer => d("Chat Raid", 1.0, false, false, false, 3, Color::srgb(1.0, 0.5, 0.8), "creeps/creep13.png"),
-        AdBlock => d("Unskippable Ad", 0.9, false, false, false, 3, Color::srgb(0.6, 0.65, 0.75), "creeps/creep8.png"),
-        KopirBot => d("Ctrl+C / Ctrl+V", 1.0, false, false, false, 2, Color::srgb(0.7, 0.7, 0.7), "creeps/creep5.png"),
-        Brambora => d("Ping: Like 900", 1.0, false, false, false, 2, Color::srgb(0.8, 0.65, 0.3), "creeps/creep4.png"),
-        Chad => d("Download Accelerator", 1.15, true, false, false, 4, Color::srgb(0.95, 0.75, 0.2), "creeps/creep7.png"),
-        Optimalizator => d("Proxy Behind a Proxy", 0.9, true, false, true, 3, Color::srgb(0.4, 0.45, 0.8), "creeps/creep2.png"),
+        Wojak => d("Guest User", 1.0, false, false, false, 5, Color::srgb(0.85, 0.8, 0.7), "creeps/creep1.png"),
+        Zoomer => d("Energy Drink Speedrunner", 1.55, false, true, false, 5, Color::srgb(0.3, 0.9, 0.9), "creeps/creep6.png"),
+        Zombi => d("Unkillable Process", 0.6, false, false, false, 7, Color::srgb(0.4, 0.7, 0.3), "creeps/creep10.png"),
+        Karen => d("Complaint Attached", 0.85, true, false, false, 6, Color::srgb(0.95, 0.6, 0.75), "creeps/creep3.png"),
+        WifiUpir => d("AFK Regenerator", 0.95, false, false, false, 6, Color::srgb(0.55, 0.3, 0.8), "creeps/creep14.png"),
+        Influencer => d("Chat Raid", 1.0, false, false, false, 6, Color::srgb(1.0, 0.5, 0.8), "creeps/creep13.png"),
+        AdBlock => d("Unskippable Ad", 0.9, false, false, false, 6, Color::srgb(0.6, 0.65, 0.75), "creeps/creep8.png"),
+        KopirBot => d("Ctrl+C / Ctrl+V", 1.0, false, false, false, 5, Color::srgb(0.7, 0.7, 0.7), "creeps/creep5.png"),
+        Brambora => d("Ping: Like 900", 1.0, false, false, false, 5, Color::srgb(0.8, 0.65, 0.3), "creeps/creep4.png"),
+        Chad => d("Download Accelerator", 1.15, true, false, false, 7, Color::srgb(0.95, 0.75, 0.2), "creeps/creep7.png"),
+        Optimalizator => d("Proxy Behind a Proxy", 0.9, true, false, true, 6, Color::srgb(0.4, 0.45, 0.8), "creeps/creep2.png"),
     }
 }
 
@@ -206,6 +206,7 @@ pub fn send_hp(kind: u8, wave: u32) -> f32 {
 pub const INCOME_TICK_SECS: f32 = 7.0;
 pub const BASE_INCOME: i32 = 3;
 pub const BOSS_KILL_GOLD: i32 = 150;
+pub const COPY_KILL_GOLD: i32 = 4; // mala kopie Ctrl+C / Ctrl+V (po smrti i privolana bossem)
 pub const SELL_BEFORE_WAVE: f32 = 0.70;
 pub const SELL_DURING_WAVE: f32 = 0.50;
 pub const DIAMOND_GOLD: i32 = 400;   // boss, kdyz uz diamant nepotrebujes, da misto nej 400 goldu
