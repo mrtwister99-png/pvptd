@@ -3,6 +3,8 @@ use bevy::prelude::*;
 use std::collections::HashMap;
 use rand::Rng;
 use crate::components::{Tower, Creep, Bullet};
+use crate::constants::{CELL, COLS, LANE_H, LANE_Y, ROWS};
+use crate::utils::{grid_to_world, world_to_grid};
 
 // =====================================================================
 // TABULKA UTOKU - jak vypada a leti strela kazde veze (kind viz tower_def.rs)
@@ -43,7 +45,7 @@ fn is_big_target(c: &Creep) -> bool { c.is_boss || c.leak_cost >= 3 }
 
 // kandidat na cil v dosahu veze
 #[derive(Clone, Copy)]
-pub struct Cand { e: Entity, pos: Vec2, dist: f32, hp: f32, max_hp: f32, slowed: bool, dotted: bool, big: bool }
+pub struct Cand { e: Entity, pos: Vec2, dist: f32, left: f32, hp: f32, max_hp: f32, slowed: bool, dotted: bool, big: bool }
 
 // vyber cile podle rezimu veze; veze s bonusem za stejny cil drzi posledni cil, dokud je v dosahu a nazivu
 fn pick_target(cands: &[Cand], tower: &Tower) -> Option<Cand> {
@@ -56,8 +58,32 @@ fn pick_target(cands: &[Cand], tower: &Tower) -> Option<Cand> {
         Nearest => nearest(&mut cands.iter()),
         Strongest => cands.iter().max_by(|a, b| a.hp.total_cmp(&b.hp)).copied(),
         Weakest => cands.iter().min_by(|a, b| a.hp.total_cmp(&b.hp)).copied(),
-        Unslowed => nearest(&mut cands.iter().filter(|c| !c.slowed)).or_else(|| nearest(&mut cands.iter())),
-        Undotted => nearest(&mut cands.iter().filter(|c| !c.dotted)).or_else(|| nearest(&mut cands.iter())),
+        Unslowed | Undotted => cands.iter().min_by(|a, b| first_unmarked(tower.extra.target, a, b)).copied(),
+    }
+}
+
+// poradi cilu slow / DoT veze: nejdriv ti bez efektu, mezi nimi ten nejdal na ceste (prvni)
+fn first_unmarked(mode: crate::tower_def::TargetMode, a: &Cand, b: &Cand) -> std::cmp::Ordering {
+    let marked = |c: &Cand| if mode == crate::tower_def::TargetMode::Unslowed { c.slowed } else { c.dotted };
+    marked(a).cmp(&marked(b)).then(a.left.total_cmp(&b.left))
+}
+
+// kolik cesty (px) creepovi zbyva k cili; mensi = je vic vepredu
+fn path_left(side: crate::components::Side, pos: Vec2, grid: &crate::resources::Grid, path: &[[Option<i32>; COLS]; ROWS]) -> f32 {
+    let Some((row, col)) = world_to_grid(side, pos.x, pos.y) else {
+        let top = LANE_Y + LANE_H / 2.0;
+        return if pos.y > top { (ROWS * COLS) as f32 * CELL + pos.y - top } else { pos.y - (LANE_Y - LANE_H / 2.0) };
+    };
+    let d = path[row][col].unwrap_or((ROWS * COLS) as i32);
+    let next = [(1isize, 0isize), (-1, 0), (0, 1), (0, -1)].iter().filter_map(|&(dr, dc)| {
+        let (r, c) = (row as isize + dr, col as isize + dc);
+        if r < 0 || r >= ROWS as isize || c < 0 || c >= COLS as isize { return None; }
+        let (r, c) = (r as usize, c as usize);
+        (!grid.blocked[r][c] && path[r][c].is_some_and(|n| n < d)).then(|| grid_to_world(side, r, c))
+    }).next();
+    match next {
+        Some(n) => (d - 1) as f32 * CELL + pos.distance(n),
+        None => d as f32 * CELL + pos.y - grid_to_world(side, row, col).y,
     }
 }
 
@@ -89,6 +115,7 @@ fn fire(
     range: f32,
     damage: f32,
     dot_dps: f32,
+    lock: Option<Entity>,
 ) -> bool {
     let Some(b_ent) = bullet_pool.free.pop() else { return false; };
     let atk = attack_def(tower.kind);
@@ -125,6 +152,7 @@ fn fire(
             kind: tower.kind,
             level: tower.level,
             slow: tower.slow_per_hit,
+            lock,
             chain_left: tower.chain_targets,
             dot_dps,
             dot_dur: tower.dot_duration,
@@ -149,6 +177,7 @@ pub fn tower_shoot(
     mut fx: ResMut<crate::fx::FxAssets>,
     mut glow_mats: ResMut<Assets<crate::fx::GlowMaterial>>,
     shader_mats: Res<crate::fx::ShaderMats>,
+    sides: Res<crate::resources::Sides>,
     mut cands: Local<Vec<Cand>>,
 ) {
     if paused.0 { return; }
@@ -165,7 +194,9 @@ pub fn tower_shoot(
             let pos = c_tf.translation.truncate();
             let dist = t_pos.distance(pos);
             if dist < range && hp.0 > 0.0 {
-                cands.push(Cand { e, pos, dist, hp: hp.0, max_hp: max_hp.0, slowed, dotted, big: is_big_target(creep) });
+                let st = sides.get(tower.side);
+                let left = path_left(tower.side, pos, &st.grid, &st.path.dist);
+                cands.push(Cand { e, pos, dist, left, hp: hp.0, max_hp: max_hp.0, slowed, dotted, big: is_big_target(creep) });
             }
         }
         // sance na nahodny cil (aura bosse)
@@ -180,18 +211,21 @@ pub fn tower_shoot(
         let base = (tower.damage_min + tower.damage_max) * 0.5 * dmg_mul;
         let damage = shot_damage(&tower, base, &target, range);
         let dot_dps = tower.dot_dps * dmg_mul; // frakcni bonus a Toner Booster plati i na DoT
-        if !fire(&mut commands, &mut bullet_pool, &mut fx, &mut glow_mats, &shader_mats, &tower, t_tf.translation, dir, range, damage, dot_dps) {
+        let control = matches!(tower.extra.target, crate::tower_def::TargetMode::Unslowed | crate::tower_def::TargetMode::Undotted);
+        let lock = |c: &Cand| control.then_some(c.e);
+        if !fire(&mut commands, &mut bullet_pool, &mut fx, &mut glow_mats, &shader_mats, &tower, t_tf.translation, dir, range, damage, dot_dps, lock(&target)) {
             continue; // pool prazdny -> cooldown se nespotrebuje, zkusi znovu
         }
-        // DDoS Swarm: soucasne i na dalsi ruzne cile v dosahu (nejblizsi), slabsi ranou
+        // vic cilu naraz: slow / DoT veze dalsi prvni bez efektu (cela rana), DDoS Swarm nejblizsi (slabsi rana)
         if tower.extra.multishot > 0 {
             cands.retain(|c| c.e != target.e);
-            cands.sort_by(|a, b| a.dist.total_cmp(&b.dist));
+            if control { cands.sort_by(|a, b| first_unmarked(tower.extra.target, a, b)); }
+            else { cands.sort_by(|a, b| a.dist.total_cmp(&b.dist)); }
             let extra = cands.iter().take(tower.extra.multishot as usize).copied().collect::<Vec<_>>();
             for c in extra {
                 let d = (c.pos - t_pos).normalize_or_zero();
                 if d == Vec2::ZERO { continue; }
-                fire(&mut commands, &mut bullet_pool, &mut fx, &mut glow_mats, &shader_mats, &tower, t_tf.translation, d, range, base * tower.extra.multishot_pct, dot_dps);
+                fire(&mut commands, &mut bullet_pool, &mut fx, &mut glow_mats, &shader_mats, &tower, t_tf.translation, d, range, base * tower.extra.multishot_pct, dot_dps, lock(&c));
             }
         }
         tower.cooldown = 1.0 / (tower.fire_rate * t_slow.map_or(1.0, |s| s.factor) * mods.map_or(1.0, |m| m.rate_mul));
@@ -201,14 +235,28 @@ pub fn tower_shoot(
 
 pub fn move_bullets(
     mut q: Query<(&mut Transform, &mut Bullet)>,
+    creeps: Query<&Transform, (With<Creep>, Without<Bullet>)>,
     time: Res<Time>,
     paused: Res<crate::resources::WavePaused>,
 ) {
     if paused.0 { return; }
     for (mut tf, mut b) in q.iter_mut() {
         if !b.active { continue; } // volny slot z poolu
-        tf.translation.x += b.vel.x * time.delta_secs();
-        tf.translation.y += b.vel.y * time.delta_secs();
+        let mut step = b.vel * time.delta_secs();
+        if let Some(target) = b.lock {
+            match creeps.get(target) {
+                Ok(c) => {
+                    let to = c.translation.truncate() - tf.translation.truncate();
+                    let dir = to.normalize_or_zero();
+                    b.vel = dir * b.vel.length();
+                    step = dir * step.length().min(to.length()); // nepreletet cil
+                    if crate::fx::shader_bullet(b.kind) { tf.rotation = Quat::from_rotation_z(dir.y.atan2(dir.x)); }
+                }
+                Err(_) => b.lock = None, // cil zmizel: leti rovne dal a zasahne kohokoli
+            }
+        }
+        tf.translation.x += step.x;
+        tf.translation.y += step.y;
         b.life.tick(time.delta());
     }
 }
@@ -286,7 +334,7 @@ pub fn bullet_hit(
         // zasah: nejblizsi creep do hit_radius - hleda se jen v okoli (prostorova mrizka)
         near.clear();
         grid.query(b_pos, bullet.hit_radius, &mut near);
-        let Some(&(hit_ent, hit_pos)) = near.iter().min_by(|a, b| a.1.distance_squared(b_pos).total_cmp(&b.1.distance_squared(b_pos))) else { continue; };
+        let Some(&(hit_ent, hit_pos)) = near.iter().filter(|(e, _)| bullet.lock.map_or(true, |t| t == *e)).min_by(|a, b| a.1.distance_squared(b_pos).total_cmp(&b.1.distance_squared(b_pos))) else { continue; };
         let x = bullet.extra;
         // primarni cil: cela rana (+ znacka Backdooru)
         if let Ok((mut hp, marked)) = creeps.get_mut(hit_ent) {
@@ -306,15 +354,9 @@ pub fn bullet_hit(
                 }
             }
         }
-        // slow: primarni cil, pripadne i creepove kolem zasahu
+        // slow: jen zasazeny cil (vic cilu resi veze vic strelami)
         if bullet.slow > 0.0 {
             apply_slow(&mut commands, &mut slows, hit_ent, bullet.slow * (1.0 - slow_resist(&creep_defs, hit_ent)), x.slow_dur);
-            if x.slow_aoe > 0.0 {
-                nearest_others(&grid, &mut near, hit_pos, x.slow_aoe, hit_ent, x.slow_aoe_max);
-                for &(c_ent, _) in near.iter() {
-                    apply_slow(&mut commands, &mut slows, c_ent, bullet.slow * (1.0 - slow_resist(&creep_defs, c_ent)), x.slow_dur);
-                }
-            }
         }
         // DoT: primarni cil, Overheated CPU i polovinu na 1 souseda
         if bullet.dot_dps > 0.0 {
@@ -366,7 +408,7 @@ pub fn build_creep_grid(mut grid: ResMut<crate::resources::CreepGrid>, creeps: Q
     for (e, tf) in creeps.iter() { grid.insert(e, tf.translation.truncate()); }
 }
 
-const BULLET_POOL_SIZE: usize = 300; // max strel naraz; kdyz dojdou, veze chvili nestrili
+const BULLET_POOL_SIZE: usize = 800; // max strel naraz; kdyz dojdou, veze chvili nestrili
 
 // Startup: predvytvori skryte strely
 pub fn setup_bullet_pool(mut commands: Commands, mut pool: ResMut<crate::resources::BulletPool>) {
@@ -391,7 +433,7 @@ mod tests {
     }
 
     fn cand(i: u32, dist: f32, hp: f32) -> Cand {
-        Cand { e: Entity::from_raw(i), pos: Vec2::ZERO, dist, hp, max_hp: 100.0, slowed: false, dotted: false, big: false }
+        Cand { e: Entity::from_raw(i), pos: Vec2::ZERO, dist, left: dist, hp, max_hp: 100.0, slowed: false, dotted: false, big: false }
     }
 
     #[test]
@@ -403,6 +445,34 @@ mod tests {
         assert_eq!(pick_target(&cands, &tower(POP_UP)).unwrap().e, Entity::from_raw(3));
         cands[1].slowed = true;
         assert_eq!(pick_target(&cands, &tower(BAIT_POST)).unwrap().e, Entity::from_raw(1));
+    }
+
+    #[test]
+    fn slow_and_dot_towers_aim_at_the_first_creep_without_the_effect() {
+        use crate::special::*;
+        let mut cands = vec![cand(1, 10.0, 50.0), cand(2, 80.0, 50.0), cand(3, 40.0, 50.0)];
+        cands[0].left = 500.0;
+        cands[1].left = 100.0; // nejdal na ceste, i kdyz nejdal od veze
+        cands[2].left = 300.0;
+        for kind in [BAIT_POST, FLAMEWAR] {
+            assert_eq!(pick_target(&cands, &tower(kind)).unwrap().e, Entity::from_raw(2));
+        }
+        cands[1].slowed = true;
+        assert_eq!(pick_target(&cands, &tower(BAIT_POST)).unwrap().e, Entity::from_raw(3));
+        assert_eq!(pick_target(&cands, &tower(FLAMEWAR)).unwrap().e, Entity::from_raw(2));
+    }
+
+    #[test]
+    fn a_locked_bullet_follows_its_creep() {
+        let mut app = App::new();
+        app.insert_resource(Time::<()>::default())
+            .insert_resource(crate::resources::WavePaused(false))
+            .add_systems(Update, move_bullets);
+        let creep = app.world_mut().spawn((Transform::from_xyz(0.0, 50.0, 0.0), Creep { is_boss: false, is_mega: false, base_radius: 8.0, speed_mul: 1.0, leak_cost: 1, kill_gold: 0 })).id();
+        let bullet = app.world_mut().spawn((Transform::default(), Bullet { active: true, vel: Vec2::X * 100.0, lock: Some(creep), life: Timer::from_seconds(5.0, TimerMode::Once), ..default() })).id();
+        app.world_mut().resource_mut::<Time>().advance_by(std::time::Duration::from_secs(1));
+        app.update();
+        assert_eq!(app.world().get::<Transform>(bullet).unwrap().translation.truncate(), Vec2::new(0.0, 50.0));
     }
 
     #[test]

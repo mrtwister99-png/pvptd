@@ -97,17 +97,16 @@ pub fn describe(kind: u8, rank: u32) -> String {
     if x.far_bonus > 0.0 { add(format!("+{} damage when the target is in the outer half of range", pct(x.far_bonus))); }
     if d.chain > 0 { add(format!("jumps to {} more targets within {:.1} tiles ({} of the hit, then less)", d.chain, cells(d.chain_radius), pct(d.chain_falloff))); }
     if d.splash > 0.0 { add(format!("splash {:.1} tiles: up to {} more targets take {}", cells(d.splash), x.splash_max, pct(x.splash_pct))); }
-    if x.multishot > 0 { add(format!("also shoots {} more targets in range for {}", x.multishot, pct(x.multishot_pct))); }
+    let control = d.slow_per > 0.0 || d.dot_dps > 0.0; // slow a DoT veze: vic cilu naraz
+    if x.multishot > 0 && control { add(format!("hits {} creeps at once, first ones without the effect", x.multishot + 1)); }
+    else if x.multishot > 0 { add(format!("also shoots {} more targets in range for {}", x.multishot, pct(x.multishot_pct))); }
     if d.slow_per > 0.0 {
-        let area = if x.slow_aoe > 0.0 { format!(" (+ up to {} creeps within {:.1} tiles)", x.slow_aoe_max, cells(x.slow_aoe)) } else { String::new() };
-        add(format!("slows by {} for {:.1}s{}", pct(d.slow_per), x.slow_dur, area));
-        if x.target == crate::tower_def::TargetMode::Unslowed { add("prefers unslowed targets".to_string()); }
+        add(format!("slows by {} for {:.1}s", pct(d.slow_per), x.slow_dur));
     }
     if d.dot_dps > 0.0 {
         add(format!("DoT {:.1}/s for {:.0}s", d.dot_dps, d.dot_dur));
         if x.regen_cut > 0.0 { add(format!("cuts regeneration by {}", pct(x.regen_cut))); }
         if x.dot_spread > 0.0 { add(format!("half DoT to 1 neighbour within {:.1} tiles", cells(x.dot_spread))); }
-        if x.target == crate::tower_def::TargetMode::Undotted { add("prefers targets without DoT".to_string()); }
     }
     if x.mark > 0.0 { add(format!("hit target takes +{} direct damage for 2s", pct(x.mark))); }
     if x.support != crate::tower_def::SupportStat::None {

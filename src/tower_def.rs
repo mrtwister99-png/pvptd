@@ -10,8 +10,8 @@ pub enum TargetMode {
     Nearest,   // nejblizsi creep
     Strongest, // nejvic aktualnich HP (bossove veze)
     Weakest,   // nejmene aktualnich HP (doraz)
-    Unslowed,  // radsi creep, ktery jeste neni zpomaleny
-    Undotted,  // radsi creep, na kterem jeste nehori DoT
+    Unslowed,  // prvni (nejblize cili) creep, ktery jeste neni zpomaleny
+    Undotted,  // prvni creep, na kterem jeste nehori DoT
 }
 
 // co podporna vez (power-up) dava nejblizsim utocnym vezim
@@ -30,8 +30,6 @@ pub struct Extra {
     pub splash_pct: f32,     // vedlejsi cile splashe dostanou tolik z rany (primarni cil celou)
     pub splash_max: u32,     // nejvic tolik vedlejsich cilu
     pub slow_dur: f32,       // jak dlouho slow drzi (s)
-    pub slow_aoe: f32,       // slow i na creepy kolem zasahu (px), 0 = jen primarni cil
-    pub slow_aoe_max: u32,   // nejvic tolik dalsich zpomalenych creepu
     pub multishot: u32,      // soucasne vystreli i na tolik dalsich ruznych cilu v dosahu
     pub multishot_pct: f32,  // ...za tolik z rany
     pub boss_bonus: f32,     // + damage do bossu a mini-bossu
@@ -137,10 +135,19 @@ pub fn get_tower_def(kind: u8, level: u32) -> TowerDef {
     def.range *= RANK_RANGE[rank] * crate::constants::tower_range_scale();
     def.splash *= crate::constants::tower_range_scale();
     def.chain_radius *= crate::constants::tower_range_scale();
-    def.extra.slow_aoe *= crate::constants::tower_range_scale();
     def.extra.dot_spread *= crate::constants::tower_range_scale();
     def.slow_per = (def.slow_per * fx).min(crate::wave_def::SLOW_CAP);
     def.extra.support_pct *= fx;
+    // slow veze trefi na R1 2 creepy, DoT veze 3; kazdy dalsi rank o 1 vic (kazdy dostane celou ranu i efekt).
+    // Miri na prvni (nejblize cili), ktery efekt jeste nema.
+    let extra_targets = if def.slow_per > 0.0 { Some((rank as u32 + 1, TargetMode::Unslowed)) }
+        else if def.dot_dps > 0.0 { Some((rank as u32 + 2, TargetMode::Undotted)) }
+        else { None };
+    if let Some((more, mode)) = extra_targets {
+        def.extra.multishot = more;
+        def.extra.multishot_pct = 1.0;
+        def.extra.target = mode;
+    }
     def
 }
 
@@ -189,8 +196,8 @@ fn base_tower_def(kind: u8) -> TowerDef {
             d.chain_falloff = 0.65; // 65 % a pak ~40 % zakladni rany
             d
         }
-        BAIT_POST => target(slow(make("Bait Post", 65, 6.0, 1.00, 3.4, C::srgb(0.3, 0.75, 0.95)), 0.24, 2.0), Unslowed),
-        FLAMEWAR => target(dot(make("Flamewar", 70, 5.0, 1.00, 3.2, C::srgb(1.0, 0.4, 0.15)), 4.0, 3.0), Undotted),
+        BAIT_POST => slow(make("Bait Post", 65, 6.0, 1.00, 3.4, C::srgb(0.3, 0.75, 0.95)), 0.24, 2.0),
+        FLAMEWAR => dot(make("Flamewar", 70, 5.0, 1.00, 3.2, C::srgb(1.0, 0.4, 0.15)), 4.0, 3.0),
         HYPE_CHAT => support(make("Hype Chat", 80, 5.0, 1.20, 3.0, C::srgb(0.85, 0.35, 0.95)), Rate, 0.18, 1),
 
         // === PROGRAMS: pokryti cesty a dobry pomer ceny k vykonu ===
@@ -201,14 +208,9 @@ fn base_tower_def(kind: u8) -> TowerDef {
             d.extra.focus_bonus = 0.25;
             d
         }
-        RECYCLE_BIN => splash(make("Recycle Bin", 85, 18.0, 0.72, 3.0, C::srgb(0.55, 0.65, 0.6)), 1.15, 0.45, 3),
-        HOURGLASS => {
-            let mut d = slow(make("Hourglass", 70, 5.0, 0.85, 3.3, C::srgb(0.3, 0.7, 1.0)), 0.16, 2.0);
-            d.extra.slow_aoe = 0.9 * cell;
-            d.extra.slow_aoe_max = 2;
-            d
-        }
-        PRINT_QUEUE => target(dot(make("Print Queue", 70, 4.0, 1.00, 3.4, C::srgb(0.95, 0.55, 0.25)), 5.0, 3.0), Undotted),
+        RECYCLE_BIN => splash(make("Recycle Bin", 85, 18.0, 0.72, 3.0, C::srgb(0.55, 0.65, 0.6)), 1.7, 0.45, 3),
+        HOURGLASS => slow(make("Hourglass", 70, 5.0, 0.85, 3.3, C::srgb(0.3, 0.7, 1.0)), 0.16, 2.0),
+        PRINT_QUEUE => dot(make("Print Queue", 70, 4.0, 1.00, 3.4, C::srgb(0.95, 0.55, 0.25)), 5.0, 3.0),
         SHORTCUT_LNK => support(make("Shortcut.lnk", 75, 6.0, 1.00, 3.0, C::srgb(0.4, 0.85, 0.85)), Range, 0.12, 1),
 
         // === ANTIVIRUS: stabilni obrana a kontrola skupin ===
@@ -218,13 +220,8 @@ fn base_tower_def(kind: u8) -> TowerDef {
             d.extra.high_hp_bonus = 0.20;
             d
         }
-        DEFRAGMENTER => splash(make("Defragmenter", 90, 16.0, 0.85, 3.2, C::srgb(0.45, 0.75, 0.95)), 1.3, 0.50, 3),
-        FIREWALL => {
-            let mut d = slow(make("Firewall", 75, 6.0, 0.80, 3.1, C::srgb(0.95, 0.45, 0.2)), 0.18, 2.0);
-            d.extra.slow_aoe = 0.85 * cell;
-            d.extra.slow_aoe_max = 6;
-            d
-        }
+        DEFRAGMENTER => splash(make("Defragmenter", 90, 16.0, 0.85, 3.2, C::srgb(0.45, 0.75, 0.95)), 1.95, 0.50, 3),
+        FIREWALL => slow(make("Firewall", 75, 6.0, 0.80, 3.1, C::srgb(0.95, 0.45, 0.2)), 0.18, 2.0),
         QUARANTINE => {
             let mut d = dot(make("Quarantine", 75, 6.0, 0.85, 3.4, C::srgb(0.75, 0.9, 0.3)), 5.0, 3.0);
             d.extra.regen_cut = 0.35;
@@ -262,13 +259,8 @@ fn base_tower_def(kind: u8) -> TowerDef {
             d.extra.far_bonus = 0.20;
             d
         }
-        KEYBOARD => splash(make("Keyboard", 85, 15.0, 0.90, 3.0, C::srgb(0.7, 0.7, 0.7)), 1.0, 0.45, 3),
-        COOLING_FAN => {
-            let mut d = slow(make("Cooling Fan", 70, 4.0, 1.00, 3.0, C::srgb(0.6, 0.85, 1.0)), 0.15, 1.5);
-            d.extra.slow_aoe = 1.0 * cell;
-            d.extra.slow_aoe_max = 3;
-            d
-        }
+        KEYBOARD => splash(make("Keyboard", 85, 15.0, 0.90, 3.0, C::srgb(0.7, 0.7, 0.7)), 1.5, 0.45, 3),
+        COOLING_FAN => slow(make("Cooling Fan", 70, 4.0, 1.00, 3.0, C::srgb(0.6, 0.85, 1.0)), 0.15, 1.5),
         OVERHEATED_CPU => {
             let mut d = dot(make("Overheated CPU", 75, 5.0, 0.90, 3.0, C::srgb(1.0, 0.35, 0.1)), 5.0, 3.0);
             d.extra.dot_spread = 0.8 * cell;
@@ -304,6 +296,19 @@ mod tests {
             assert_eq!(kinds.len(), 6);
         }
         assert_eq!(faction_of(ACCOUNTING_DAEMON), None);
+    }
+
+    #[test]
+    fn slow_towers_hit_two_creeps_and_dot_towers_three_plus_one_per_rank() {
+        for f in 0..5u8 {
+            let (slow, dot) = (f * 6 + 4, f * 6 + 5);
+            for rank in 1..=7 {
+                let s = get_tower_def(slow, rank);
+                assert_eq!((s.extra.multishot + 1, s.extra.target), (rank + 1, TargetMode::Unslowed), "vez {}", slow);
+                let d = get_tower_def(dot, rank);
+                assert_eq!((d.extra.multishot + 1, d.extra.target), (rank + 2, TargetMode::Undotted), "vez {}", dot);
+            }
+        }
     }
 
     #[test]

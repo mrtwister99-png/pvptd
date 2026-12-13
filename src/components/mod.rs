@@ -84,6 +84,7 @@ pub struct Bullet {
     pub kind: u8,
     pub level: u32,
     pub slow: f32,
+    pub lock: Option<Entity>, // slow/DoT strela: leti za timhle creepem a zasahne jen jeho
     pub chain_left: u32,
     pub dot_dps: f32,
     pub dot_dur: f32,
