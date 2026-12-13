@@ -84,11 +84,11 @@ pub fn describe(kind: u8, rank: u32) -> String {
         DOCUMENT_TXT => "No conditions, slightly longer range".to_string(),
         QUICK_SCAN => "Very short attack interval".to_string(),
         GAMING_MOUSE => "Reliable starter".to_string(),
-        POP_UP => "Fast and cheap; targets the creep with the least HP".to_string(),
+        POP_UP => "Fast and cheap".to_string(),
         _ => String::new(),
     };
     let mut add = |t: String| { if !s.is_empty() { s.push_str("; "); } s.push_str(&t); };
-    if x.boss_bonus > 0.0 { add(format!("+{} damage to bosses, targets the strongest", pct(x.boss_bonus))); }
+    if x.boss_bonus > 0.0 { add(format!("+{} damage to bosses", pct(x.boss_bonus))); }
     if x.focus_after > 0 {
         if x.focus_cycle { add(format!("every {}th hit on the same target deals +{}", x.focus_after, pct(x.focus_bonus))); }
         else { add(format!("hit {} and later on the same target deal +{}", x.focus_after, pct(x.focus_bonus))); }

@@ -20,7 +20,7 @@ pub const CAM_BASE_Y: f32 = (SAFE_TOP + 36.0 - SAFE_BOTTOM) / 2.0;
 // 1v1: lajna bota lezi ve svete o tolik vpravo od hracovy. Je to dal nez nejvetsi dosah veze,
 // takze strely, aury a leceni jedne strany nikdy nezasahnou na druhou.
 pub const SIDE_OFFSET_X: f32 = 3000.0;
-pub const START_GOLD: i32 = 250;  // GDD pocatecni gold neuvadi; napr. 2x Clicker Farma + Packet Bomb (140 g) a jeste zbyde
+pub const START_GOLD: i32 = 300;  // GDD pocatecni gold neuvadi; napr. 2x Clicker Farma + Packet Bomb (140 g) a jeste zbyde
 // ekonomika, zivoty, vlny a jednotky podle GDD jsou v wave_def.rs
 pub const START_LIVES: u32 = 15;  // oba zacinaji s 15, dohromady 30 (pretahovana)
 pub const TOTAL_LIVES: u32 = 30;

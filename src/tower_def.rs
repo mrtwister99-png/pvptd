@@ -7,9 +7,7 @@ use bevy::prelude::*;
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum TargetMode {
     #[default]
-    Nearest,   // nejblizsi creep
-    Strongest, // nejvic aktualnich HP (bossove veze)
-    Weakest,   // nejmene aktualnich HP (doraz)
+    First,     // prvni = creep, kteremu zbyva nejkratsi cesta k cili
     Unslowed,  // prvni (nejblize cili) creep, ktery jeste neni zpomaleny
     Undotted,  // prvni creep, na kterem jeste nehori DoT
 }
@@ -175,17 +173,15 @@ fn base_tower_def(kind: u8) -> TowerDef {
     let slow = |mut d: TowerDef, strength: f32, secs: f32| { d.slow_per = strength; d.extra.slow_dur = secs; d };
     let dot = |mut d: TowerDef, dps: f32, secs: f32| { d.dot_dps = dps; d.dot_dur = secs; d };
     let support = |mut d: TowerDef, stat, pct: f32, count: u32| { d.extra.support = stat; d.extra.support_pct = pct; d.extra.support_count = count; d };
-    let target = |mut d: TowerDef, mode| { d.extra.target = mode; d };
 
     use crate::special::*;
     use Color as C;
     use SupportStat::*;
-    use TargetMode::*;
     let mut d = match kind {
         // === TROLLS: levny zacatek, huste skupiny, soustredena palba ===
         CAPS_LOCK => make("Caps Lock", 50, 8.0, 1.60, 3.0, C::srgb(0.85, 0.85, 0.3)),
         BANHAMMER => {
-            let mut d = target(make("Banhammer", 95, 42.0, 0.56, 3.3, C::srgb(0.75, 0.75, 0.8)), Strongest);
+            let mut d = make("Banhammer", 95, 42.0, 0.56, 3.3, C::srgb(0.75, 0.75, 0.8));
             d.extra.boss_bonus = 0.25;
             d
         }
@@ -230,7 +226,7 @@ fn base_tower_def(kind: u8) -> TowerDef {
         SECURITY_UPDATE => support(make("Security Update", 85, 5.0, 1.10, 3.0, C::srgb(0.3, 0.8, 0.7)), Dmg, 0.08, 2),
 
         // === VIRUSES: postupne poskozeni a soustredeni na oznaceny cil ===
-        POP_UP => target(make("Pop-up", 50, 6.0, 2.10, 3.0, C::srgb(0.9, 0.3, 0.55)), Weakest),
+        POP_UP => make("Pop-up", 50, 6.0, 2.10, 3.0, C::srgb(0.9, 0.3, 0.55)),
         TROJAN => {
             let mut d = make("Trojan", 95, 21.0, 1.05, 3.4, C::srgb(0.6, 0.4, 0.25));
             d.extra.focus_after = 4;
@@ -318,7 +314,7 @@ mod tests {
         assert!((d.dmg_min - 10.0).abs() < 0.001);
         assert!((1.0 / d.interval - 1.25).abs() < 0.001);
         let b = get_tower_def(BANHAMMER, 1);
-        assert_eq!((b.gold, b.extra.target), (95, TargetMode::Strongest));
+        assert_eq!((b.gold, b.extra.target), (95, TargetMode::First));
         assert!((b.dmg_min / b.interval - 23.52).abs() < 0.01); // DPS 42 x 0,56
     }
 

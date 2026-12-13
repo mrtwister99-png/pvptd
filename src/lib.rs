@@ -12,6 +12,7 @@ mod special;
 mod special_slots;
 mod shapes;
 mod fx;
+mod guard;
 use constants::{COLS, ROWS, CELL, LANE_W, LANE_H, LANE_Y, FINISH_EXTRA_ROWS, SAFE_TOP, SAFE_BOTTOM, CAM_BASE_Y};
 use resources::*;
 use components::*;
@@ -98,6 +99,7 @@ pub fn main() {
             special_slots::special_slot_input_system.after(pointer_system),
             special_slots::special_slot_display_system,
         ).run_if(in_state(AppState::Playing)))
+        .add_systems(Update, (guard::guard_launch_system.after(round_system), guard::guard_walk_system).run_if(in_state(AppState::Playing)))
         .add_systems(Update, (special_slots::build_special_input_system, special_slots::build_special_display_system).run_if(in_state(AppState::Playing)))
         .add_systems(Update, (freeze_system, build_choice_input_system, build_choice_display_system).run_if(in_state(AppState::Playing)))
         .add_systems(Update, (

@@ -47,17 +47,12 @@ fn is_big_target(c: &Creep) -> bool { c.is_boss || c.leak_cost >= 3 }
 #[derive(Clone, Copy)]
 pub struct Cand { e: Entity, pos: Vec2, dist: f32, left: f32, hp: f32, max_hp: f32, slowed: bool, dotted: bool, big: bool }
 
-// vyber cile podle rezimu veze; veze s bonusem za stejny cil drzi posledni cil, dokud je v dosahu a nazivu
+// vyber cile: vsechny veze miri na creepa nejblize cili (nejkratsi zbyvajici cesta);
+// slow / DoT veze mezi nimi nejdriv na toho, kdo jejich efekt jeste nema
 fn pick_target(cands: &[Cand], tower: &Tower) -> Option<Cand> {
     use crate::tower_def::TargetMode::*;
-    if tower.extra.focus_after > 0 {
-        if let Some(c) = cands.iter().find(|c| Some(c.e) == tower.focus) { return Some(*c); }
-    }
-    let nearest = |it: &mut dyn Iterator<Item = &Cand>| it.min_by(|a, b| a.dist.total_cmp(&b.dist)).copied();
     match tower.extra.target {
-        Nearest => nearest(&mut cands.iter()),
-        Strongest => cands.iter().max_by(|a, b| a.hp.total_cmp(&b.hp)).copied(),
-        Weakest => cands.iter().min_by(|a, b| a.hp.total_cmp(&b.hp)).copied(),
+        First => cands.iter().min_by(|a, b| a.left.total_cmp(&b.left)).copied(),
         Unslowed | Undotted => cands.iter().min_by(|a, b| first_unmarked(tower.extra.target, a, b)).copied(),
     }
 }
@@ -216,11 +211,11 @@ pub fn tower_shoot(
         if !fire(&mut commands, &mut bullet_pool, &mut fx, &mut glow_mats, &shader_mats, &tower, t_tf.translation, dir, range, damage, dot_dps, lock(&target)) {
             continue; // pool prazdny -> cooldown se nespotrebuje, zkusi znovu
         }
-        // vic cilu naraz: slow / DoT veze dalsi prvni bez efektu (cela rana), DDoS Swarm nejblizsi (slabsi rana)
+        // vic cilu naraz: slow / DoT veze dalsi prvni bez efektu (cela rana), DDoS Swarm dalsi nejblize cili (slabsi rana)
         if tower.extra.multishot > 0 {
             cands.retain(|c| c.e != target.e);
             if control { cands.sort_by(|a, b| first_unmarked(tower.extra.target, a, b)); }
-            else { cands.sort_by(|a, b| a.dist.total_cmp(&b.dist)); }
+            else { cands.sort_by(|a, b| a.left.total_cmp(&b.left)); }
             let extra = cands.iter().take(tower.extra.multishot as usize).copied().collect::<Vec<_>>();
             for c in extra {
                 let d = (c.pos - t_pos).normalize_or_zero();
@@ -437,14 +432,17 @@ mod tests {
     }
 
     #[test]
-    fn targeting_modes_pick_nearest_strongest_weakest_and_unslowed() {
+    fn every_damage_tower_aims_at_the_creep_closest_to_the_goal() {
         use crate::special::*;
-        let mut cands = vec![cand(1, 50.0, 30.0), cand(2, 20.0, 80.0), cand(3, 90.0, 10.0)];
-        assert_eq!(pick_target(&cands, &tower(CAPS_LOCK)).unwrap().e, Entity::from_raw(2));
-        assert_eq!(pick_target(&cands, &tower(BANHAMMER)).unwrap().e, Entity::from_raw(2));
-        assert_eq!(pick_target(&cands, &tower(POP_UP)).unwrap().e, Entity::from_raw(3));
-        cands[1].slowed = true;
-        assert_eq!(pick_target(&cands, &tower(BAIT_POST)).unwrap().e, Entity::from_raw(1));
+        let mut cands = vec![cand(1, 10.0, 5.0), cand(2, 80.0, 50.0), cand(3, 40.0, 90.0)];
+        cands[0].left = 500.0; // nejblize vezi a nejmene HP
+        cands[1].left = 100.0; // nejblize cili
+        cands[2].left = 300.0; // nejvic HP
+        for kind in [CAPS_LOCK, BANHAMMER, POP_UP, THIS_PC, TROJAN] {
+            let mut t = tower(kind);
+            t.focus = Some(Entity::from_raw(1)); // ani rozstrileny cil nema prednost
+            assert_eq!(pick_target(&cands, &t).unwrap().e, Entity::from_raw(2), "vez {}", kind);
+        }
     }
 
     #[test]
@@ -476,12 +474,11 @@ mod tests {
     }
 
     #[test]
-    fn focus_towers_keep_their_target_and_get_the_bonus() {
+    fn focus_towers_get_the_bonus_on_repeated_hits() {
         use crate::special::*;
         let cands = vec![cand(1, 50.0, 30.0), cand(2, 20.0, 80.0)];
         let mut pc = tower(THIS_PC);
         pc.focus = Some(Entity::from_raw(1));
-        assert_eq!(pick_target(&cands, &pc).unwrap().e, Entity::from_raw(1)); // drzi cil, i kdyz neni nejblizsi
         pc.focus_hits = 2;
         assert_eq!(shot_damage(&pc, 10.0, &cands[0], 100.0), 10.0);
         pc.focus_hits = 3;
